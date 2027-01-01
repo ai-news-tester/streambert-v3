@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { useNav, useSettings, api } from "./store/app";
 import { usePlayer } from "./store/player";
-import { setToken, setApiErrorHandlers, setProxyPort } from "./lib/tmdb";
+import { setToken, setProxyPort } from "./lib/tmdb";
 import Sidebar from "./components/Sidebar";
 import SetupScreen from "./components/SetupScreen";
 import HomePage from "./pages/HomePage";
@@ -17,29 +17,12 @@ declare const __TMDB_TOKEN_DEFAULT__: string;
 
 export default function App() {
   const current = useNav((s) => s.current);
-  const { settings, update } = useSettings();
+  const { settings } = useSettings();
 
   // Pick up the main-process TMDB fallback proxy port (edge pinning).
   useEffect(() => {
     void api()?.tmdb.getProxyPort().then((p) => p && setProxyPort(p));
   }, []);
-
-  // Init TMDB token: user setting wins over build-time default.
-  useEffect(() => {
-    setToken(settings.tmdbToken || __TMDB_TOKEN_DEFAULT__);
-    setApiErrorHandlers(
-      () => {
-        if (!useSettings.getState().settings.tmdbToken) {
-          // baked token rejected → force setup
-          update({ tmdbToken: "" });
-        }
-      },
-      () => {
-        /* unreachable banner handled inline by pages */
-      },
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settings.tmdbToken]);
 
   // Sync ad-block toggle to main process.
   useEffect(() => {

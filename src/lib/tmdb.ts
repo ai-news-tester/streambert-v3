@@ -15,8 +15,6 @@ import type {
 // Overridable at runtime via setToken().
 
 let token = "";
-let onAuthError: (() => void) | null = null;
-let onUnreachable: (() => void) | null = null;
 
 // Localhost proxy port (main process, CloudFront edge pinning) for networks
 // where the direct api.themoviedb.org edge is unreachable.
@@ -38,11 +36,6 @@ export function getToken() {
 export function hasToken() {
   return token.length > 20;
 }
-export function setApiErrorHandlers(onAuth: () => void, onUnreachable: () => void) {
-  onAuthError = onAuth;
-  onUnreachable = onUnreachable;
-}
-
 const BASE = "https://api.themoviedb.org/3";
 
 // ── Tiny TTL cache ────────────────────────────────────────────────────────────
@@ -61,7 +54,6 @@ async function tmdb<T>(path: string, params: Record<string, string> = {}): Promi
 
   const res = await tmdbFetch(path, qs);
   if (res.status === 401) {
-    onAuthError?.();
     throw new Error("TMDB auth failed (401) — check your API token");
   }
   if (!res.ok) throw new Error(`TMDB ${res.status} on ${path}`);
@@ -89,18 +81,25 @@ async function tmdbFetch(path: string, qs: URLSearchParams, extraHeaders?: Recor
   }
 }
 
-/** Setup-screen helper: verifies a token with the same failover. */
+/** Setup-screen helper: verifies a token with the same failover, without
+ *  touching the global token (no race with in-flight requests). */
 export async function testTmdbToken(t: string): Promise<{ ok: boolean; status?: number; network?: boolean }> {
-  const prevToken = token;
-  token = t.trim();
+  const headers = { Authorization: `Bearer ${t.trim()}`, accept: "application/json" };
   try {
-    const res = await tmdbFetch("/3/configuration", new URLSearchParams());
-    return res.ok ? { ok: true } : { ok: false, status: res.status };
+    const res = await fetch(`${BASE}/configuration?language=en-US`, { headers });
+    if (res.ok) return { ok: true };
   } catch {
-    return { ok: false, network: true };
-  } finally {
-    token = prevToken;
+    /* direct failed → try proxy */
   }
+  if (proxyPort) {
+    try {
+      const res = await fetch(`http://127.0.0.1:${proxyPort}/configuration?language=en-US`, { headers });
+      return res.ok ? { ok: true } : { ok: false, status: res.status };
+    } catch {
+      return { ok: false, network: true };
+    }
+  }
+  return { ok: false, network: true };
 }
 
 // ── Mapping helpers ───────────────────────────────────────────────────────────

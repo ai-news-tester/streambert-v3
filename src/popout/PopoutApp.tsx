@@ -24,7 +24,7 @@ export default function PopoutApp() {
   const target = parseTarget();
 
   useEffect(() => {
-    setToken(useLibraryTokenHack());
+    setToken(getSavedToken());
   }, []);
 
   useEffect(() => {
@@ -32,12 +32,18 @@ export default function PopoutApp() {
       if (e.key === "Escape") window.close();
     };
     window.addEventListener("keydown", onKey);
-    // Mark watched + progress when the popout closes.
+    // Mark watched + progress when the popout closes (same 30s rule as the modal).
+    const openedAt = Date.now();
     const onUnload = () => {
       if (!target) return;
       const lib = useLibrary.getState();
-      lib.markWatched(lib.toItem({ ...target, mediaType: target.type }));
-      if (target.type === "tv") lib.saveProgress(lib.toItem({ ...target, mediaType: target.type }), target.season, target.episode);
+      const item = lib.toItem({ ...target, mediaType: target.type });
+      if (target.type === "movie") {
+        if (Date.now() - openedAt > 30_000) lib.markWatched(item);
+      } else {
+        lib.markWatched(item);
+        lib.saveProgress(item, target.season, target.episode);
+      }
     };
     window.addEventListener("beforeunload", onUnload);
     return () => {
@@ -58,7 +64,7 @@ export default function PopoutApp() {
 
 // localStorage is shared with the main window (same partition) — pull the
 // user's token override if they set one in Settings.
-function useLibraryTokenHack(): string {
+function getSavedToken(): string {
   try {
     const s = JSON.parse(localStorage.getItem("sb3.settings") ?? "{}");
     return s.tmdbToken || __TMDB_TOKEN_DEFAULT__;

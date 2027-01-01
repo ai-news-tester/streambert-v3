@@ -81,10 +81,7 @@ export default function SettingsPage() {
       <Section title="Data">
         <Row label="Clear TMDB cache" hint="Details are cached for 10 minutes to save bandwidth.">
           <button
-            onClick={() => {
-              clearTmdbCache();
-              setBlocked(null);
-            }}
+            onClick={() => clearTmdbCache()}
             className="rounded-lg bg-white/10 px-4 py-2 text-sm font-semibold hover:bg-white/20"
           >
             Clear

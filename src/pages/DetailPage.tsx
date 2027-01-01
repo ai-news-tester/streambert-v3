@@ -139,7 +139,7 @@ export default function DetailPage({ type, id }: { type: "movie" | "tv"; id: num
             <div className="mt-5 flex flex-wrap gap-2.5">
               {type === "movie" ? (
                 <button onClick={playMovie} className="accent-bg flex items-center gap-2 rounded-lg px-6 py-2.5 text-sm font-bold hover:opacity-90">
-                  ▶ {progress ? "Resume" : "Play"}
+                  ▶ Play
                 </button>
               ) : (
                 season && (

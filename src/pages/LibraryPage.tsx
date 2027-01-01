@@ -15,14 +15,11 @@ export default function LibraryPage() {
     ["watched", "Watched", Object.keys(watched).length],
   ];
 
-  const map = useLibrary.getState();
-
   return (
     <div className="fade-in mx-auto max-w-6xl px-7 py-8">
       <h1 className="mb-6 text-2xl font-black">Library</h1>
 
       <div className="mb-6 flex gap-2">
-        {(["watchlist", "progress", "watched"] as Tab[]).map(() => null)}
         {tabs.map(([id, label, count]) => (
           <TabButton key={id} id={id} label={label} count={count} />
         ))}
@@ -49,7 +46,6 @@ export default function LibraryPage() {
         }
         onOpenInfo={(item) => push({ name: item.mediaType, id: item.id } as never)}
         onRemove={(item) => toggleWatchlist(item)}
-        getItem={() => map.toItem}
       />
     </div>
   );
@@ -90,7 +86,6 @@ function LibraryGrid({
   onOpen: (item: import("../store/app").LibraryItem) => void;
   onOpenInfo: (item: import("../store/app").LibraryItem) => void;
   onRemove: (item: import("../store/app").LibraryItem) => void;
-  getItem: unknown;
 }) {
   const list = items[tab];
   if (!list.length)

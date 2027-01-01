@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import PlayerEmbed from "./PlayerEmbed";
 import { usePlayer } from "../store/player";
 import { useLibrary, api } from "../store/app";
@@ -18,25 +18,30 @@ function PlayerModal() {
   const close = usePlayer((s) => s.close);
   const open = usePlayer((s) => s.open);
   const { markWatched, saveProgress, toItem } = useLibrary();
-  const closeRef = useRef(close);
-  closeRef.current = close;
 
-  // Persist progress + mark watched on close/unmount.
+  // Persist progress + mark watched on close/unmount. Movies only count as
+  // watched if the player was open for a meaningful amount of time.
   useEffect(() => {
     const item = toItem({ ...target, mediaType: target.type });
+    const openedAt = Date.now();
     return () => {
-      markWatched(item);
-      if (target.type === "tv") saveProgress(item, target.season, target.episode);
+      if (target.type === "movie") {
+        if (Date.now() - openedAt > 30_000) markWatched(item);
+      } else {
+        markWatched(item);
+        saveProgress(item, target.season, target.episode);
+      }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeRef.current();
+      if (e.key === "Escape") close();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function popout() {

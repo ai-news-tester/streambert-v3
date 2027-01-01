@@ -80,10 +80,6 @@ function registerNetIpc(ses) {
     const filter = { urls: ["http://*/*", "https://*/*"] };
     // ── Ad-block ────────────────────────────────────────────────────────────────
     ses.webRequest.onBeforeRequest(filter, (details, callback) => {
-        if (details.resourceType === "mainFrame" && details.url.startsWith("devtools")) {
-            callback({});
-            return;
-        }
         if (shouldBlock(details.url)) {
             blockedCount++;
             statsSubs.forEach((fn) => fn());

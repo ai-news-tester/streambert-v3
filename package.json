@@ -26,6 +26,7 @@
     "productName": "Streambert",
     "asar": true,
     "files": ["dist/**/*", "dist-electron/**/*", "!**/*.map"],
+    "electronLanguages": ["en-US"],
     "win": {
       "icon": "build/icon.png",
       "target": ["nsis"]
