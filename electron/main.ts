@@ -2,7 +2,7 @@ import { app, BrowserWindow, ipcMain, session, shell } from "electron";
 import * as path from "node:path";
 import { registerNetIpc } from "./ipc/net";
 import { registerStorageIpc } from "./ipc/storage";
-import { registerDiscordIpc } from "./ipc/discord";
+import { registerDiscordIpc, discordShutdown } from "./ipc/discord";
 import { registerTmdbProxyIpc } from "./ipc/tmdbProxy";
 
 const isDev = !app.isPackaged;
@@ -116,4 +116,9 @@ app.whenReady().then(() => {
 
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
+});
+
+// Close the Discord RPC socket (and its reconnect/flush timers) before exit.
+app.on("will-quit", () => {
+  discordShutdown();
 });

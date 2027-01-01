@@ -1,7 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.registerNetIpc = registerNetIpc;
-exports.getBlockedCount = getBlockedCount;
 const electron_1 = require("electron");
 // ── Network layer: ad-block, clean UA, transparent intercepts ─────────────────
 // Ported from Electron v2's siteTweaks.js + blockStats.js concepts, rebuilt
@@ -50,8 +49,10 @@ const BLOCKED_DOMAIN_SUFFIXES = [
     "trafficjunky.net",
     "hilltopads.net",
     "clickaine.com",
-].filter((s) => !s.includes(" "));
-const BLOCKED_KEYWORDS = ["/ads/", "/adserver", "/pagead/", "/banner-ad", "/popunder", "prebid.js"];
+];
+// Path-fragment rules only: first-party paths like a bundled prebid.js build
+// must not trip these, so keep the list to obvious ad-serving path segments.
+const BLOCKED_KEYWORDS = ["/ads/", "/adserver", "/pagead/", "/banner-ad", "/popunder"];
 let blockedCount = 0;
 let adblockEnabled = true;
 const statsSubs = new Set();
@@ -99,18 +100,25 @@ function registerNetIpc(ses) {
                 return "";
             }
         })();
-        const isIntercept = INTERCEPT_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`));
-        if (isIntercept) {
-            // Pretend the request comes from a normal top-level navigation of the
-            // hoster itself: consistent UA + no cross-site hints.
-            headers["User-Agent"] = CLEAN_UA;
-            headers["Sec-Fetch-Site"] = "same-origin";
-            if (headers["Referer"] && !host.includes(new URL(headers["Referer"]).hostname)) {
-                headers["Referer"] = `https://${host}/`;
+        try {
+            const isIntercept = INTERCEPT_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`));
+            if (isIntercept) {
+                // Pretend the request comes from a normal top-level navigation of the
+                // hoster itself: consistent UA + no cross-site hints.
+                headers["User-Agent"] = CLEAN_UA;
+                headers["Sec-Fetch-Site"] = "same-origin";
+                const refHost = headers["Referer"] ? new URL(headers["Referer"]).hostname : null;
+                if (refHost !== null && !host.includes(refHost)) {
+                    headers["Referer"] = `https://${host}/`;
+                }
+            }
+            else if (host.endsWith("vidfast.vc") || host.endsWith(".vidfast.vc")) {
+                headers["User-Agent"] = CLEAN_UA;
             }
         }
-        else if (host.endsWith("vidfast.vc") || host.endsWith(".vidfast.vc")) {
-            headers["User-Agent"] = CLEAN_UA;
+        catch {
+            // Malformed Referer/URL must never throw inside the webRequest callback:
+            // pass the headers through with any UA cleaning already applied.
         }
         callback({ requestHeaders: headers });
     });
@@ -133,7 +141,4 @@ function registerNetIpc(ses) {
         }, 500);
     };
     statsSubs.add(broadcast);
-}
-function getBlockedCount() {
-    return blockedCount;
 }

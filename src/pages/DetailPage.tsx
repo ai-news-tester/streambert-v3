@@ -64,8 +64,7 @@ export default function DetailPage({ type, id }: { type: "movie" | "tv"; id: num
 
   const inList = Boolean(watchlist[`${type}:${id}`]);
   const isWatched = Boolean(watched[`${type}:${id}`]);
-  const key = `${type}:${id}`;
-  const progress = useLibrary.getState().progress[key];
+  const progress = useLibrary((s) => s.progress[`${type}:${id}`]);
 
   function playMovie() {
     open({

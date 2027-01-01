@@ -45,7 +45,8 @@ function PlayerModal() {
   }, []);
 
   function popout() {
-    void api()?.popout.open({ ...target });
+    // Drop the episode list — it can be large and would bloat the URL query string.
+    void api()?.popout.open({ ...target, episodes: undefined });
     // popout persists its own progress on close
     close();
   }

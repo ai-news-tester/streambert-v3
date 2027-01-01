@@ -203,3 +203,14 @@ export function registerDiscordIpc() {
   ipcMain.handle("rpc:setEnabled", (_e, next: boolean) => discordSetEnabled(Boolean(next)));
   ipcMain.handle("rpc:activity", (_e, activity: Activity) => discordUpdateActivity(activity));
 }
+
+// Tear down the RPC client completely (socket + timers). Non-async, and safe
+// to call multiple times or while already disconnected — used on app quit.
+export function discordShutdown() {
+  enabled = false;
+  clearReconnectTimer();
+  clearFlushTimer();
+  hasPending = false;
+  pendingActivity = undefined;
+  teardownSocket();
+}

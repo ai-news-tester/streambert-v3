@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { getSourceUrl, PLAYER_SOURCES, sourceIsMovieOnly, sourceNeedsImdb, getSource } from "../lib/sources";
 import type { Episode } from "../lib/types";
 import { useSettings, api } from "../store/app";
-import type { PlayTarget } from "../store/player";
+import { usePlayer, type PlayTarget } from "../store/player";
 
 // ── Player embed (shared by main-window modal and popout window) ──────────────
 // Presentational: loads the hoster iframe, handles source switching, reload,
@@ -16,7 +16,9 @@ interface Props {
 
 export default function PlayerEmbed({ target, onClose, onNext }: Props) {
   const { settings } = useSettings();
-  const [sourceId, setSourceId] = useState(settings.defaultSource);
+  const storedSourceId = usePlayer((s) => s.sourceId);
+  const setStoredSource = usePlayer((s) => s.setSource);
+  const sourceId = storedSourceId ?? settings.defaultSource;
   const [imdbId, setImdbId] = useState<string | null>(target.imdbId ?? null);
   const [loadError, setLoadError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
@@ -75,7 +77,7 @@ export default function PlayerEmbed({ target, onClose, onNext }: Props) {
           value={sourceId}
           onChange={(e) => {
             setLoadError(false);
-            setSourceId(e.target.value);
+            setStoredSource(e.target.value);
           }}
           className="rounded-lg border border-white/15 bg-[var(--bg-raise)] px-3 py-1.5 text-xs outline-none"
           title="Switch source"

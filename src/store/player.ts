@@ -17,12 +17,17 @@ export interface PlayTarget {
 
 interface PlayerState {
   target: PlayTarget | null;
+  /** source chosen by the user for the current playback (null = use default) */
+  sourceId: string | null;
   open: (t: PlayTarget) => void;
   close: () => void;
+  setSource: (id: string | null) => void;
 }
 
 export const usePlayer = create<PlayerState>((set) => ({
   target: null,
-  open: (t) => set({ target: t }),
+  sourceId: null,
+  open: (t) => set({ target: t, sourceId: null }),
   close: () => set({ target: null }),
+  setSource: (id) => set({ sourceId: id }),
 }));

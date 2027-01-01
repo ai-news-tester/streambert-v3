@@ -13,20 +13,25 @@ export default function HomePage() {
   const [topTv, setTopTv] = useState<MediaSummary[]>([]);
   const [airing, setAiring] = useState<MediaSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const progress = useLibrary((s) => s.progress);
   const push = useNav((s) => s.push);
 
   useEffect(() => {
     let alive = true;
     setLoading(true);
+    setError(false);
     Promise.all([
-      trending("day").catch((e) => { console.error("TMDB load failed:", e); return []; }),
+      trending("day").catch((e) => { console.error("TMDB load failed:", e); return null; }),
       list("movie", "popular").catch(() => null),
       list("tv", "top_rated").catch(() => null),
       list("tv", "on_the_air").catch(() => null),
     ]).then(([t, pm, tt, at]) => {
       if (!alive) return;
-      setTrend(t);
+      // Every fetch failed — TMDB is unreachable.
+      setError(!t && !pm && !tt && !at);
+      setTrend(t ?? []);
       setPopularMovies(pm?.results ?? []);
       setTopTv(tt?.results ?? []);
       setAiring(at?.results ?? []);
@@ -35,7 +40,7 @@ export default function HomePage() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [reloadKey]);
 
   const continueWatching = Object.entries(progress)
     .filter(([, p]) => p.updatedAt)
@@ -45,7 +50,19 @@ export default function HomePage() {
 
   return (
     <div className="fade-in pb-10">
-      <Hero items={trend} loading={loading} />
+      <Hero items={trend} loading={loading} error={error} onRetry={() => setReloadKey((k) => k + 1)} />
+
+      {error && (
+        <div className="px-7 py-16 text-center">
+          <p className="mb-4 text-sm text-[var(--text-dim)]">Could not reach TMDB — check your connection</p>
+          <button
+            onClick={() => setReloadKey((k) => k + 1)}
+            className="accent-bg rounded-lg px-6 py-2 text-sm font-bold hover:opacity-90"
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       {continueWatching.length > 0 && (
         <section className="mb-8 px-7">

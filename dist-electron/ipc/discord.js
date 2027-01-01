@@ -36,6 +36,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.discordSetEnabled = discordSetEnabled;
 exports.discordUpdateActivity = discordUpdateActivity;
 exports.registerDiscordIpc = registerDiscordIpc;
+exports.discordShutdown = discordShutdown;
 const electron_1 = require("electron");
 const net = __importStar(require("node:net"));
 const path = __importStar(require("node:path"));
@@ -232,4 +233,14 @@ function discordUpdateActivity(activity) {
 function registerDiscordIpc() {
     electron_1.ipcMain.handle("rpc:setEnabled", (_e, next) => discordSetEnabled(Boolean(next)));
     electron_1.ipcMain.handle("rpc:activity", (_e, activity) => discordUpdateActivity(activity));
+}
+// Tear down the RPC client completely (socket + timers). Non-async, and safe
+// to call multiple times or while already disconnected — used on app quit.
+function discordShutdown() {
+    enabled = false;
+    clearReconnectTimer();
+    clearFlushTimer();
+    hasPending = false;
+    pendingActivity = undefined;
+    teardownSocket();
 }

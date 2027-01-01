@@ -145,3 +145,7 @@ electron_1.app.on("window-all-closed", () => {
     if (process.platform !== "darwin")
         electron_1.app.quit();
 });
+// Close the Discord RPC socket (and its reconnect/flush timers) before exit.
+electron_1.app.on("will-quit", () => {
+    (0, discord_1.discordShutdown)();
+});

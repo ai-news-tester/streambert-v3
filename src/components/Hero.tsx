@@ -4,7 +4,17 @@ import type { MediaSummary } from "../lib/types";
 import { useNav } from "../store/app";
 import { usePlayer } from "../store/player";
 
-export default function Hero({ items, loading }: { items: MediaSummary[]; loading: boolean }) {
+export default function Hero({
+  items,
+  loading,
+  error,
+  onRetry,
+}: {
+  items: MediaSummary[];
+  loading: boolean;
+  error?: boolean;
+  onRetry?: () => void;
+}) {
   const [i, setI] = useState(0);
   const push = useNav((s) => s.push);
   const open = usePlayer((s) => s.open);
@@ -14,6 +24,19 @@ export default function Hero({ items, loading }: { items: MediaSummary[]; loadin
     const t = setInterval(() => setI((v) => (v + 1) % Math.min(items.length, 5)), 8000);
     return () => clearInterval(t);
   }, [items]);
+
+  if (error) {
+    return (
+      <div className="mb-8 flex aspect-[16/7] w-full flex-col items-center justify-center gap-4 rounded-xl bg-[var(--bg-card)] px-7">
+        <p className="text-sm text-[var(--text-dim)]">Could not reach TMDB — check your connection</p>
+        {onRetry && (
+          <button onClick={onRetry} className="accent-bg rounded-lg px-6 py-2 text-sm font-bold hover:opacity-90">
+            Retry
+          </button>
+        )}
+      </div>
+    );
+  }
 
   if (loading || !items.length) {
     return (
