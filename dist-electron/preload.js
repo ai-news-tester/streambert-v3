@@ -29,4 +29,11 @@ electron_1.contextBridge.exposeInMainWorld("streambert", {
         maximize: () => electron_1.ipcRenderer.send("win:maximize"),
         close: () => electron_1.ipcRenderer.send("win:close"),
     },
+    popout: {
+        open: (target) => electron_1.ipcRenderer.invoke("popout:open", target),
+    },
+    rpc: {
+        setEnabled: (enabled) => electron_1.ipcRenderer.invoke("rpc:setEnabled", enabled),
+        activity: (activity) => electron_1.ipcRenderer.invoke("rpc:activity", activity),
+    },
 });

@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { useNav, useSettings, api } from "./store/app";
+import { usePlayer } from "./store/player";
 import { setToken, setApiErrorHandlers } from "./lib/tmdb";
 import Sidebar from "./components/Sidebar";
 import SetupScreen from "./components/SetupScreen";
@@ -39,6 +40,52 @@ export default function App() {
   useEffect(() => {
     void api()?.adblock.setEnabled(settings.adblockEnabled);
   }, [settings.adblockEnabled]);
+
+  // Discord Rich Presence: watching <title> while the player is open.
+  useEffect(() => {
+    void api()?.rpc.setEnabled(settings.discordRpc);
+  }, [settings.discordRpc]);
+
+  const playing = usePlayer((s) => s.target);
+  useEffect(() => {
+    if (playing && settings.discordRpc) {
+      void api()?.rpc.activity({
+        details: playing.title,
+        state:
+          playing.type === "tv" && playing.season != null
+            ? `S${playing.season}${playing.episode != null ? ` · E${playing.episode}` : ""}`
+            : "Movie",
+        startTimestamp: Math.floor(Date.now() / 1000),
+      });
+    } else {
+      void api()?.rpc.activity(null);
+    }
+  }, [playing, settings.discordRpc]);
+
+  // Keyboard shortcuts: Ctrl+F search, Alt+← back, Ctrl+1..4 sections.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const nav = useNav.getState();
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        nav.push({ name: "search" });
+      } else if (e.altKey && e.key === "ArrowLeft") {
+        e.preventDefault();
+        nav.back();
+      } else if ((e.ctrlKey || e.metaKey) && ["1", "2", "3", "4"].includes(e.key)) {
+        e.preventDefault();
+        const views = [
+          { name: "home" as const },
+          { name: "search" as const },
+          { name: "library" as const },
+          { name: "settings" as const },
+        ];
+        nav.push(views[Number(e.key) - 1]);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const page = useMemo(() => {
     switch (current.name) {

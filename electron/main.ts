@@ -2,6 +2,7 @@ import { app, BrowserWindow, ipcMain, session, shell } from "electron";
 import * as path from "node:path";
 import { registerNetIpc } from "./ipc/net";
 import { registerStorageIpc } from "./ipc/storage";
+import { registerDiscordIpc } from "./ipc/discord";
 
 const isDev = !app.isPackaged;
 
@@ -69,13 +70,41 @@ ipcMain.on("win:maximize", () => {
 });
 ipcMain.on("win:close", () => BrowserWindow.getFocusedWindow()?.close());
 
+// ── Popout player ─────────────────────────────────────────────────────────────
+// Small always-closable window hosting the same player embed.
+ipcMain.handle("popout:open", (_e, target: Record<string, unknown>) => {
+  const search = new URLSearchParams({ d: JSON.stringify(target) }).toString();
+  const pop = new BrowserWindow({
+    width: 1020,
+    height: 600,
+    minWidth: 640,
+    minHeight: 400,
+    backgroundColor: "#000000",
+    autoHideMenuBar: true,
+    title: "Streambert — Player",
+    webPreferences: {
+      preload: path.join(__dirname, "preload.js"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+    },
+  });
+  if (isDev && process.env.VITE_DEV_SERVER_URL) {
+    void pop.loadURL(`${process.env.VITE_DEV_SERVER_URL}/popout.html?${search}`);
+  } else {
+    void pop.loadFile(path.join(__dirname, "../dist/popout.html"), { search });
+  }
+  return true;
+});
+
 // ── Init ──────────────────────────────────────────────────────────────────────
 
 app.whenReady().then(() => {
   // Ad-block + UA cleaning + intercepts live on the default session so they
-  // apply to every hoster iframe in the app.
+  // apply to every hoster iframe in the app (main + popout windows).
   registerNetIpc(session.defaultSession);
   registerStorageIpc();
+  registerDiscordIpc();
   createWindow();
 
   app.on("activate", () => {

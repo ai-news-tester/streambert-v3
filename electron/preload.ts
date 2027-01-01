@@ -30,4 +30,11 @@ contextBridge.exposeInMainWorld("streambert", {
     maximize: () => ipcRenderer.send("win:maximize"),
     close: () => ipcRenderer.send("win:close"),
   },
+  popout: {
+    open: (target: unknown) => ipcRenderer.invoke("popout:open", target),
+  },
+  rpc: {
+    setEnabled: (enabled: boolean) => ipcRenderer.invoke("rpc:setEnabled", enabled),
+    activity: (activity: unknown) => ipcRenderer.invoke("rpc:activity", activity),
+  },
 });

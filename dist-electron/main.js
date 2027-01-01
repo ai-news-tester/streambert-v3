@@ -37,6 +37,7 @@ const electron_1 = require("electron");
 const path = __importStar(require("node:path"));
 const net_1 = require("./ipc/net");
 const storage_1 = require("./ipc/storage");
+const discord_1 = require("./ipc/discord");
 const isDev = !electron_1.app.isPackaged;
 let win = null;
 function createWindow() {
@@ -98,12 +99,40 @@ electron_1.ipcMain.on("win:maximize", () => {
         w?.maximize();
 });
 electron_1.ipcMain.on("win:close", () => electron_1.BrowserWindow.getFocusedWindow()?.close());
+// ── Popout player ─────────────────────────────────────────────────────────────
+// Small always-closable window hosting the same player embed.
+electron_1.ipcMain.handle("popout:open", (_e, target) => {
+    const search = new URLSearchParams({ d: JSON.stringify(target) }).toString();
+    const pop = new electron_1.BrowserWindow({
+        width: 1020,
+        height: 600,
+        minWidth: 640,
+        minHeight: 400,
+        backgroundColor: "#000000",
+        autoHideMenuBar: true,
+        title: "Streambert — Player",
+        webPreferences: {
+            preload: path.join(__dirname, "preload.js"),
+            contextIsolation: true,
+            nodeIntegration: false,
+            sandbox: false,
+        },
+    });
+    if (isDev && process.env.VITE_DEV_SERVER_URL) {
+        void pop.loadURL(`${process.env.VITE_DEV_SERVER_URL}/popout.html?${search}`);
+    }
+    else {
+        void pop.loadFile(path.join(__dirname, "../dist/popout.html"), { search });
+    }
+    return true;
+});
 // ── Init ──────────────────────────────────────────────────────────────────────
 electron_1.app.whenReady().then(() => {
     // Ad-block + UA cleaning + intercepts live on the default session so they
-    // apply to every hoster iframe in the app.
+    // apply to every hoster iframe in the app (main + popout windows).
     (0, net_1.registerNetIpc)(electron_1.session.defaultSession);
     (0, storage_1.registerStorageIpc)();
+    (0, discord_1.registerDiscordIpc)();
     createWindow();
     electron_1.app.on("activate", () => {
         if (electron_1.BrowserWindow.getAllWindows().length === 0)

@@ -12,7 +12,45 @@
     "build": "vite build",
     "build:electron": "tsc -p electron",
     "start": "npm run build:electron && npm run build && electron .",
-    "dist": "npm run build:electron && vite build && electron-builder"
+    "dist:win": "npm run build:electron && vite build && electron-builder --win --publish never",
+    "dist:linux": "npm run build:electron && vite build && electron-builder --linux --publish never",
+    "dist:mac": "npm run build:electron && vite build && electron-builder --mac --publish never",
+    "dist": "npm run build:electron && vite build && electron-builder -mwl --publish never"
+  },
+  "build": {
+    "appId": "com.truelockmc.streambert",
+    "productName": "Streambert",
+    "asar": true,
+    "files": ["dist/**/*", "dist-electron/**/*", "!**/*.map"],
+    "win": {
+      "icon": "build/icon.png",
+      "target": ["nsis"]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createStartMenuShortcut": true,
+      "uninstallDisplayName": "Uninstall Streambert"
+    },
+    "mac": {
+      "icon": "build/icon.png",
+      "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }],
+      "category": "public.app-category.entertainment"
+    },
+    "linux": {
+      "icon": "build/sized",
+      "target": ["AppImage", "deb"],
+      "category": "Video",
+      "desktop": {
+        "entry": {
+          "Name": "Streambert",
+          "Comment": "Stream movies, TV and anime",
+          "Categories": "AudioVideo;Video;Player;Multimedia;Internet;",
+          "StartupWMClass": "Streambert"
+        }
+      }
+    }
   },
   "dependencies": {
     "react": "^18.3.1",

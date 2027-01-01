@@ -36,6 +36,14 @@ export default defineConfig({
     __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? "3.0.0"),
     __GIT_HASH__: JSON.stringify(hash),
   },
-  build: { outDir: "dist" },
+  build: {
+    outDir: "dist",
+    rollupOptions: {
+      input: {
+        main: new URL("./index.html", import.meta.url).pathname,
+        popout: new URL("./popout.html", import.meta.url).pathname,
+      },
+    },
+  },
   server: { port: 5183, strictPort: true },
 });

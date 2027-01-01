@@ -72,6 +72,12 @@ export default function SettingsPage() {
         </Row>
       </Section>
 
+      <Section title="Integrations">
+        <Row label="Discord Rich Presence" hint="Show what you're watching on your Discord profile. Connects only if Discord is running.">
+          <Toggle checked={settings.discordRpc} onChange={(v) => update({ discordRpc: v })} />
+        </Row>
+      </Section>
+
       <Section title="Data">
         <Row label="Clear TMDB cache" hint="Details are cached for 10 minutes to save bandwidth.">
           <button

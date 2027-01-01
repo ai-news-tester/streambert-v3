@@ -25,6 +25,13 @@ export interface WindowApi {
     maximize: () => void;
     close: () => void;
   };
+  popout: {
+    open: (target: unknown) => Promise<boolean>;
+  };
+  rpc: {
+    setEnabled: (enabled: boolean) => Promise<void>;
+    activity: (activity: Record<string, unknown> | null) => Promise<void>;
+  };
 }
 
 declare global {
@@ -79,6 +86,7 @@ export interface Settings {
   adblockEnabled: boolean;
   subtitleLang: string; // ISO 639-1, "" = none
   playInPopout: boolean;
+  discordRpc: boolean;
 }
 
 const DEFAULT_SETTINGS: Settings = {
@@ -88,6 +96,7 @@ const DEFAULT_SETTINGS: Settings = {
   adblockEnabled: true,
   subtitleLang: "en",
   playInPopout: false,
+  discordRpc: true,
 };
 
 function loadSettings(): Settings {

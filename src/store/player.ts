@@ -17,16 +17,12 @@ export interface PlayTarget {
 
 interface PlayerState {
   target: PlayTarget | null;
-  sourceId: string | null; // null = use default
   open: (t: PlayTarget) => void;
-  setSource: (id: string | null) => void;
   close: () => void;
 }
 
 export const usePlayer = create<PlayerState>((set) => ({
   target: null,
-  sourceId: null,
-  open: (t) => set({ target: t, sourceId: null }),
-  setSource: (id) => set({ sourceId: id }),
+  open: (t) => set({ target: t }),
   close: () => set({ target: null }),
 }));
