@@ -1,0 +1,74 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-win:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run dist:win
+      - name: Upload Windows installer to release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.exe
+          fail_on_unmatched_files: true
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run dist:linux
+      - name: Upload Linux builds to release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.AppImage
+            dist/*.deb
+          fail_on_unmatched_files: true
+
+  announce-discord:
+    needs: [build-win, build-linux]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Announce release on Discord
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          TAG: ${{ gitea.ref_name }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then
+            echo "DISCORD_WEBHOOK_URL not set — skipping announcement"
+            exit 0
+          fi
+          URL="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
+          PAYLOAD=$(cat <<JSON
+          {
+            "username": "Streambert Releases",
+            "content": "# 🎉 New release: ${TAG}\n**Download:** ${URL}",
+            "embeds": [{
+              "title": "Streambert ${TAG}",
+              "url": "${URL}",
+              "color": 15026324,
+              "description": "New installers are ready:\n• **Windows** — Streambert Setup (NSIS .exe)\n• **Linux** — AppImage & .deb\n\nGrab them from the release page above. Unzip nothing, just run.",
+              "footer": { "text": "GitHub Actions · auto-announced on release" }
+            }]
+          }
+          JSON
+          )
+          curl -sf -X POST "$WEBHOOK" -H 'Content-Type: application/json' -d "$PAYLOAD" > /dev/null && echo "Announced ${TAG} on Discord"
