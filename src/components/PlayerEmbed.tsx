@@ -66,10 +66,21 @@ export default function PlayerEmbed({ target, onClose, onNext }: Props) {
           </button>
         )}
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold">{target.title}</p>
+          <div className="flex items-center gap-2">
+            <p className="truncate text-sm font-semibold">{target.title}</p>
+            <span
+              className="accent-bg shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide"
+              title="Current source — change it in the dropdown on the right"
+            >
+              {getSource(sourceId).label}
+            </span>
+          </div>
           <p className="text-[11px] text-[var(--text-dim)]">
-            {getSource(sourceId).label}
-            {loadError && <span className="ml-2 text-red-400">— failed to load? try another source</span>}
+            {loadError ? (
+              <span className="text-red-400">Failed to load — pick another source from the dropdown →</span>
+            ) : (
+              "Playing via this source — if it fails, switch in the dropdown →"
+            )}
           </p>
         </div>
 
