@@ -118,7 +118,6 @@ export default function PlayerEmbed({ target, onClose, onNext }: Props) {
           className="h-full w-full rounded-lg bg-black"
           allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
           allowFullScreen
-          sandbox="allow-scripts allow-same-origin allow-presentation allow-forms allow-popups"
           onError={() => setLoadError(true)}
         />
         <div className="pointer-events-none absolute inset-x-5 bottom-5 top-0 rounded-lg ring-1 ring-white/10" />
