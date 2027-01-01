@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import PlayerEmbed from "./PlayerEmbed";
 import { usePlayer } from "../store/player";
-import { useLibrary, api } from "../store/app";
+import { useLibrary, useNav, api } from "../store/app";
 import type { Episode } from "../lib/types";
 
 // ── Player host ───────────────────────────────────────────────────────────────
@@ -62,7 +62,15 @@ function PlayerModal() {
 
   return (
     <div className="fixed inset-0 z-50 bg-black/95 backdrop-blur">
-      <PlayerEmbed target={target} onClose={close} onNext={next} />
+      <PlayerEmbed
+        target={target}
+        onClose={close}
+        onMenu={() => {
+          close();
+          useNav.getState().home();
+        }}
+        onNext={next}
+      />
       <button
         onClick={popout}
         className="absolute bottom-4 right-5 z-10 flex items-center gap-2 rounded-lg bg-white/10 px-3 py-2 text-xs font-semibold backdrop-blur hover:bg-white/20"

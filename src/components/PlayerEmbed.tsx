@@ -11,10 +11,12 @@ import { usePlayer, type PlayTarget } from "../store/player";
 interface Props {
   target: PlayTarget;
   onClose?: () => void;
+  /** jump straight back to the app's home screen (main window only) */
+  onMenu?: () => void;
   onNext?: (ep: Episode) => void;
 }
 
-export default function PlayerEmbed({ target, onClose, onNext }: Props) {
+export default function PlayerEmbed({ target, onClose, onMenu, onNext }: Props) {
   const { settings } = useSettings();
   const storedSourceId = usePlayer((s) => s.sourceId);
   const setStoredSource = usePlayer((s) => s.setSource);
@@ -71,6 +73,18 @@ export default function PlayerEmbed({ target, onClose, onNext }: Props) {
     <div className="flex h-full flex-col bg-black">
       {/* top bar */}
       <div className="flex items-center gap-3 px-5 py-3">
+        {onClose && (
+          <button
+            onClick={onMenu ?? onClose}
+            className="accent-bg flex h-9 shrink-0 items-center gap-2 rounded-lg px-3 text-xs font-bold"
+            title="Back to menu (closes the player)"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+              <path d="M3 12h18M3 6h18M3 18h18" strokeLinecap="round" />
+            </svg>
+            Menu
+          </button>
+        )}
         {onClose && (
           <button
             onClick={onClose}
