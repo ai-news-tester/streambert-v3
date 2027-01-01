@@ -1,0 +1,88 @@
+import { app, BrowserWindow, ipcMain, session, shell } from "electron";
+import * as path from "node:path";
+import { registerNetIpc } from "./ipc/net";
+import { registerStorageIpc } from "./ipc/storage";
+
+const isDev = !app.isPackaged;
+
+let win: BrowserWindow | null = null;
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1400,
+    height: 860,
+    minWidth: 940,
+    minHeight: 600,
+    backgroundColor: "#0b0b0f",
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, "preload.js"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+    },
+  });
+
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    shell.openExternal(url);
+    return { action: "deny" };
+  });
+
+  if (isDev && process.env.VITE_DEV_SERVER_URL) {
+    win.loadURL(process.env.VITE_DEV_SERVER_URL);
+    if (process.env.SB_DEVTOOLS) win.webContents.openDevTools({ mode: "detach" });
+  } else {
+    win.loadFile(path.join(__dirname, "../dist/index.html"));
+  }
+
+  // Dev helper: SB_LOG=1 → pipe renderer console to stdout.
+  if (process.env.SB_LOG) {
+    // Electron <46 emits (event, level, message, line, sourceId); newer emit (event, params).
+    win.webContents.on("console-message" as never, ((...args: unknown[]) => {
+      const last = args[args.length - 1];
+      const params = (last && typeof last === "object" ? last : { message: args[2] }) as { message?: string };
+      console.log(`[renderer] ${params.message ?? JSON.stringify(args[2])}`);
+    }) as never);
+  }
+
+  // Dev helper: SB_SHOT=/path.png → capture the window after load and exit.
+  if (process.env.SB_SHOT) {
+    win.webContents.once("did-finish-load", async () => {
+      await new Promise((r) => setTimeout(r, Number(process.env.SB_SHOT_DELAY ?? 3500)));
+      const img = await win!.webContents.capturePage();
+      require("node:fs").writeFileSync(process.env.SB_SHOT!, img.toPNG());
+      app.quit();
+    });
+  }
+
+  win.on("closed", () => {
+    win = null;
+  });
+}
+
+// ── Custom titlebar window controls ───────────────────────────────────────────
+ipcMain.on("win:minimize", () => BrowserWindow.getFocusedWindow()?.minimize());
+ipcMain.on("win:maximize", () => {
+  const w = BrowserWindow.getFocusedWindow();
+  if (w?.isMaximized()) w.unmaximize();
+  else w?.maximize();
+});
+ipcMain.on("win:close", () => BrowserWindow.getFocusedWindow()?.close());
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+
+app.whenReady().then(() => {
+  // Ad-block + UA cleaning + intercepts live on the default session so they
+  // apply to every hoster iframe in the app.
+  registerNetIpc(session.defaultSession);
+  registerStorageIpc();
+  createWindow();
+
+  app.on("activate", () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") app.quit();
+});

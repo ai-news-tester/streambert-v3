@@ -1,0 +1,143 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.registerNetIpc = registerNetIpc;
+exports.getBlockedCount = getBlockedCount;
+const electron_1 = require("electron");
+// ── Network layer: ad-block, clean UA, transparent intercepts ─────────────────
+// Ported from Electron v2's siteTweaks.js + blockStats.js concepts, rebuilt
+// with typed Electron APIs on the default session.
+// Hosters that need request header surgery to load at all.
+const INTERCEPT_DOMAINS = ["vsembed.su", "devideosrc.co", "frembed.uno", "on.kinohub.vip"];
+// Clean Chromium UA: no Electron/x.y.z and no app tokens.
+const CLEAN_UA = `Mozilla/5.0 (${process.platform === "win32" ? "Windows NT 10.0; Win64; x64" : process.platform === "darwin" ? "Macintosh; Intel Mac OS X 10_15_7" : "X11; Linux x86_64"}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${process.versions.chrome}.0.0.0 Safari/537.36`;
+// ── Ad-block: EasyList-derived hostname rules, matched by URL ─────────────────
+// v3 approach: compiled hostname/keyword matcher (no external deps). We cover
+// the dominant ad/tracker domains seen inside hoster embeds. A full EasyList
+// engine lands with the downloads phase; behaviour (block + count) is the same.
+const BLOCKED_DOMAIN_SUFFIXES = [
+    "doubleclick.net",
+    "googlesyndication.com",
+    "googleadservices.com",
+    "google-analytics.com",
+    "googletagmanager.com",
+    "googletagservices.com",
+    "adservice.google.com",
+    "adnxs.com",
+    "adsrvr.org",
+    "amazon-adsystem.com",
+    "criteo.com",
+    "criteo.net",
+    "outbrain.com",
+    "taboola.com",
+    "scorecardresearch.com",
+    "quantserve.com",
+    "hotjar.com",
+    "mixpanel.com",
+    "segment.io",
+    "amplitude.com",
+    "chartbeat.com",
+    "newrelic.com",
+    "nr-data.net",
+    "sentry-cdn.com", // error reporting w/ PII concerns inside embeds
+    "popads.net",
+    "popcash.net",
+    "propellerads.com",
+    "propellerclick.com",
+    "adcash.com",
+    "exoclick.com",
+    "exosrv.com",
+    "juicyads.com",
+    "trafficjunky.net",
+    "hilltopads.net",
+    "clickaine.com",
+].filter((s) => !s.includes(" "));
+const BLOCKED_KEYWORDS = ["/ads/", "/adserver", "/pagead/", "/banner-ad", "/popunder", "prebid.js"];
+let blockedCount = 0;
+let adblockEnabled = true;
+const statsSubs = new Set();
+function shouldBlock(url) {
+    if (!adblockEnabled)
+        return false;
+    let host;
+    let path = "";
+    try {
+        const u = new URL(url);
+        if (u.protocol !== "http:" && u.protocol !== "https:")
+            return false;
+        host = u.hostname;
+        path = u.pathname;
+    }
+    catch {
+        return false;
+    }
+    for (const suffix of BLOCKED_DOMAIN_SUFFIXES) {
+        if (host === suffix || host.endsWith(`.${suffix}`))
+            return true;
+    }
+    return BLOCKED_KEYWORDS.some((kw) => path.includes(kw));
+}
+function registerNetIpc(ses) {
+    const filter = { urls: ["http://*/*", "https://*/*"] };
+    // ── Ad-block ────────────────────────────────────────────────────────────────
+    ses.webRequest.onBeforeRequest(filter, (details, callback) => {
+        if (details.resourceType === "mainFrame" && details.url.startsWith("devtools")) {
+            callback({});
+            return;
+        }
+        if (shouldBlock(details.url)) {
+            blockedCount++;
+            statsSubs.forEach((fn) => fn());
+            callback({ cancel: true });
+            return;
+        }
+        callback({});
+    });
+    // ── Clean UA + intercept headers for picky hosters ──────────────────────────
+    ses.webRequest.onBeforeSendHeaders(filter, (details, callback) => {
+        const headers = { ...details.requestHeaders };
+        const host = (() => {
+            try {
+                return new URL(details.url).hostname;
+            }
+            catch {
+                return "";
+            }
+        })();
+        const isIntercept = INTERCEPT_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`));
+        if (isIntercept) {
+            // Pretend the request comes from a normal top-level navigation of the
+            // hoster itself: consistent UA + no cross-site hints.
+            headers["User-Agent"] = CLEAN_UA;
+            headers["Sec-Fetch-Site"] = "same-origin";
+            if (headers["Referer"] && !host.includes(new URL(headers["Referer"]).hostname)) {
+                headers["Referer"] = `https://${host}/`;
+            }
+        }
+        else if (host.endsWith("vidfast.vc") || host.endsWith(".vidfast.vc")) {
+            headers["User-Agent"] = CLEAN_UA;
+        }
+        callback({ requestHeaders: headers });
+    });
+    // ── IPC ─────────────────────────────────────────────────────────────────────
+    electron_1.ipcMain.handle("adblock:getStats", () => ({ blocked: blockedCount, enabled: adblockEnabled }));
+    electron_1.ipcMain.handle("adblock:setEnabled", (_e, enabled) => {
+        adblockEnabled = Boolean(enabled);
+        return { blocked: blockedCount, enabled: adblockEnabled };
+    });
+    // Push stat updates to the renderer ~ throttled.
+    let timer = null;
+    const broadcast = () => {
+        if (timer)
+            return;
+        timer = setTimeout(() => {
+            timer = null;
+            for (const w of electron_1.BrowserWindow.getAllWindows()) {
+                w.webContents.send("sb:event", "adblock:stats", { blocked: blockedCount, enabled: adblockEnabled });
+            }
+        }, 500);
+    };
+    statsSubs.add(broadcast);
+}
+function getBlockedCount() {
+    return blockedCount;
+}

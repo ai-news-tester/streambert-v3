@@ -1,0 +1,34 @@
+{
+  "name": "streambert",
+  "version": "3.0.0-alpha.1",
+  "description": "Streambert v3 — stream and download any Movie, TV Series or Anime. TypeScript rebuild.",
+  "license": "GPL-3.0",
+  "private": true,
+  "main": "dist-electron/main.js",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p electron && tsc --noEmit",
+    "dev": "vite",
+    "dev:electron": "tsc -p electron --watch",
+    "build": "vite build",
+    "build:electron": "tsc -p electron",
+    "start": "npm run build:electron && npm run build && electron .",
+    "dist": "npm run build:electron && vite build && electron-builder"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "zustand": "^5.0.2"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron": "^45.2.1",
+    "electron-builder": "^26.0.12",
+    "tailwindcss": "^4.0.0",
+    "typescript": "^5.7.2",
+    "vite": "^7.3.1"
+  }
+}

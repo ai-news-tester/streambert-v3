@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+:root {
+  --accent: #e50914;
+  --bg: #0b0b0f;
+  --bg-raise: #141419;
+  --bg-card: #1a1a21;
+  --text-dim: #9b9ba4;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: #f4f4f6;
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  overflow: hidden;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: #2c2c35;
+  border-radius: 4px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: #3c3c48;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.accent-bg {
+  background: var(--accent);
+}
+.accent-text {
+  color: var(--accent);
+}
+.accent-ring:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.fade-in {
+  animation: fadeIn 0.25s ease;
+}
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
