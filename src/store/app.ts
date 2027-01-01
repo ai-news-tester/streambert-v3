@@ -71,7 +71,13 @@ interface NavState {
 export const useNav = create<NavState>((set, get) => ({
   stack: [],
   current: { name: "home" },
-  push: (v) => set((s) => ({ stack: [...s.stack, s.current], current: v })),
+  push: (v) =>
+    set((s) =>
+      // Navigating to the view already on top must not grow the stack
+      JSON.stringify(s.current) === JSON.stringify(v)
+        ? s
+        : { stack: [...s.stack, s.current], current: v },
+    ),
   back: () =>
     set((s) => {
       const stack = [...s.stack];

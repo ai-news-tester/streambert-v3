@@ -45,8 +45,9 @@ function PlayerModal() {
   }, []);
 
   function popout() {
-    // Drop the episode list — it can be large and would bloat the URL query string.
-    void api()?.popout.open({ ...target, episodes: undefined });
+    // Drop the episode list — the popout doesn't offer next-episode. Keep the
+    // user's chosen source.
+    void api()?.popout.open({ ...target, episodes: undefined, sourceId: usePlayer.getState().sourceId ?? undefined });
     // popout persists its own progress on close
     close();
   }

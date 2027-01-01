@@ -18,18 +18,29 @@ export default function PlayerEmbed({ target, onClose, onNext }: Props) {
   const { settings } = useSettings();
   const storedSourceId = usePlayer((s) => s.sourceId);
   const setStoredSource = usePlayer((s) => s.setSource);
-  const sourceId = storedSourceId ?? settings.defaultSource;
   const [imdbId, setImdbId] = useState<string | null>(target.imdbId ?? null);
   const [loadError, setLoadError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [frameLoaded, setFrameLoaded] = useState(false);
+
+  const available = PLAYER_SOURCES.filter(
+    (s) => !s.async && (!sourceIsMovieOnly(s.id) || target.type === "movie"),
+  );
+  // The stored choice may not fit this target (e.g. a movie-only source while
+  // playing a show) — fall back without losing the stored choice.
+  const preferred = storedSourceId ?? settings.defaultSource;
+  const sourceId = available.some((s) => s.id === preferred) ? preferred : (available[0]?.id ?? "vidsrc");
 
   // Resolve IMDb id lazily when the source needs it.
   useEffect(() => {
     if (!sourceNeedsImdb(sourceId) || imdbId) return;
     void api()
       ?.ids.getImdbId(target.type, target.id, useSettings.getState().settings.tmdbToken || undefined)
-      .then((v) => v && setImdbId(v));
+      .then((v) => v && setImdbId(v))
+      .catch(() => setLoadError(true));
   }, [target, sourceId, imdbId]);
+
+  const needsImdb = sourceNeedsImdb(sourceId) && !imdbId;
 
   const url = useMemo(
     () =>
@@ -46,9 +57,15 @@ export default function PlayerEmbed({ target, onClose, onNext }: Props) {
       ? target.episodes.find((e) => e.episodeNumber === target.episode! + 1)
       : undefined;
 
-  const available = PLAYER_SOURCES.filter(
-    (s) => !s.async && (!sourceIsMovieOnly(s.id) || target.type === "movie"),
-  );
+  // Cross-origin iframe load errors don't bubble to us — use a watchdog.
+  useEffect(() => {
+    setFrameLoaded(false);
+  }, [url, reloadKey]);
+  useEffect(() => {
+    if (frameLoaded || needsImdb) return;
+    const t = setTimeout(() => setLoadError(true), 20000);
+    return () => clearTimeout(t);
+  }, [frameLoaded, needsImdb, url, reloadKey]);
 
   return (
     <div className="flex h-full flex-col bg-black">
@@ -123,14 +140,21 @@ export default function PlayerEmbed({ target, onClose, onNext }: Props) {
 
       {/* iframe */}
       <div className="relative flex-1 px-5 pb-5">
-        <iframe
-          key={`${sourceId}:${reloadKey}`}
-          src={url}
-          className="h-full w-full rounded-lg bg-black"
-          allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-          allowFullScreen
-          onError={() => setLoadError(true)}
-        />
+        {needsImdb ? (
+          <div className="flex h-full items-center justify-center text-sm text-[var(--text-dim)]">
+            Resolving stream ID…
+          </div>
+        ) : (
+          <iframe
+            key={`${sourceId}:${reloadKey}`}
+            src={url}
+            className="h-full w-full rounded-lg bg-black"
+            allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+            allowFullScreen
+            onLoad={() => setFrameLoaded(true)}
+            onError={() => setLoadError(true)}
+          />
+        )}
         <div className="pointer-events-none absolute inset-x-5 bottom-5 top-0 rounded-lg ring-1 ring-white/10" />
       </div>
     </div>

@@ -40,7 +40,9 @@ const BASE = "https://api.themoviedb.org/3";
 
 // ── Tiny TTL cache ────────────────────────────────────────────────────────────
 const cache = new Map<string, { at: number; data: unknown }>();
+const pending = new Map<string, Promise<unknown>>();
 const TTL = 10 * 60 * 1000;
+const CACHE_MAX = 300;
 
 export function clearTmdbCache() {
   cache.clear();
@@ -52,14 +54,28 @@ async function tmdb<T>(path: string, params: Record<string, string> = {}): Promi
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < TTL) return hit.data as T;
 
-  const res = await tmdbFetch(path, qs);
-  if (res.status === 401) {
-    throw new Error("TMDB auth failed (401) — check your API token");
-  }
-  if (!res.ok) throw new Error(`TMDB ${res.status} on ${path}`);
-  const data = (await res.json()) as T;
-  cache.set(key, { at: Date.now(), data });
-  return data;
+  // Deduplicate concurrent requests for the same resource.
+  const inflight = pending.get(key);
+  if (inflight) return inflight as Promise<T>;
+
+  const exec = (async () => {
+    const res = await tmdbFetch(path, qs);
+    if (res.status === 401) {
+      throw new Error("TMDB auth failed (401) — check your API token");
+    }
+    if (!res.ok) throw new Error(`TMDB ${res.status} on ${path}`);
+    const data = (await res.json()) as T;
+    cache.set(key, { at: Date.now(), data });
+    // Evict expired entries so hours of browsing can't grow the map forever.
+    if (cache.size > CACHE_MAX) {
+      const now = Date.now();
+      for (const [k, v] of cache) if (now - v.at > TTL) cache.delete(k);
+    }
+    return data;
+  })();
+  pending.set(key, exec);
+  void exec.finally(() => pending.delete(key));
+  return exec as Promise<T>;
 }
 
 /** Dual auth: v4 read tokens ("eyJ…") go as a Bearer header, v3 API keys

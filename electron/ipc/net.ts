@@ -170,10 +170,7 @@ export function registerNetIpc(ses: Session) {
         // hoster itself: consistent UA + no cross-site hints.
         headers["User-Agent"] = CLEAN_UA;
         headers["Sec-Fetch-Site"] = "same-origin";
-        const refHost = headers["Referer"] ? new URL(headers["Referer"]).hostname : null;
-        if (refHost !== null && !host.includes(refHost)) {
-          headers["Referer"] = `https://${host}/`;
-        }
+        headers["Referer"] = `https://${host}/`;
       } else if (host.endsWith("vidfast.vc") || host.endsWith(".vidfast.vc")) {
         headers["User-Agent"] = CLEAN_UA;
       }
@@ -201,12 +198,14 @@ export function registerNetIpc(ses: Session) {
     "form-action 'none'",
   ].join("; ");
   ses.webRequest.onHeadersReceived({ urls: ["file://*/*"] }, (details, callback) => {
-    callback({
-      responseHeaders: {
-        ...details.responseHeaders,
-        "Content-Security-Policy": [CSP],
-      },
-    });
+    const headers: Record<string, string[]> = {};
+    // Strip any pre-existing CSP (any casing) — two CSPs intersect and the
+    // stricter wins, which makes debugging needless breakage miserable.
+    for (const [k, v] of Object.entries(details.responseHeaders ?? {})) {
+      if (k.toLowerCase() !== "content-security-policy") headers[k] = v;
+    }
+    headers["Content-Security-Policy"] = [CSP];
+    callback({ responseHeaders: headers });
   });
 
   // ── IPC ─────────────────────────────────────────────────────────────────────

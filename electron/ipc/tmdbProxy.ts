@@ -65,9 +65,14 @@ function proxy(req: IncomingMessage, res: ServerResponse) {
   }
 
   const headers = { ...req.headers };
-  delete headers.host;
-  delete headers.connection;
-  delete headers["accept-encoding"];
+  // Allowlist what we forward: no cookies, no arbitrary client headers.
+  const forwarded: Record<string, string | string[] | undefined> = {};
+  for (const h of ["authorization", "accept", "content-type", "accept-language", "user-agent"]) {
+    if (headers[h] !== undefined) forwarded[h] = headers[h];
+  }
+  delete forwarded.host;
+  delete forwarded.connection;
+  delete forwarded["accept-encoding"];
 
   void (async () => {
     const edge = await getEdge();
@@ -88,7 +93,7 @@ function proxy(req: IncomingMessage, res: ServerResponse) {
         hostname: UPSTREAM_HOST,
         path: req.url,
         method: req.method,
-        headers,
+        headers: forwarded,
         servername: UPSTREAM_HOST,
         ...(lookupOverride ? { lookup: lookupOverride as never } : {}),
         timeout: 15000,
@@ -105,12 +110,21 @@ function proxy(req: IncomingMessage, res: ServerResponse) {
     );
 
     up.on("timeout", () => up.destroy(new Error("upstream timeout")));
+    // A renderer abort mid-stream must not crash the process, and the
+    // upstream request should stop downloading.
+    req.on("error", () => up.destroy());
+    res.on("close", () => up.destroy());
     up.on("error", (e) => {
-      dropEdge(); // force re-discovery on next request
+      // Only rotate the edge when the failure happened before any response
+      // data (i.e. connect/TLS-phase); later errors are not the edge's fault.
+      if (!res.headersSent) dropEdge();
       if (!res.headersSent) {
         res.writeHead(502, { ...cors, "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: `upstream failed: ${e.message}` }));
+      } else {
+        // Body already streaming — just terminate it cleanly.
+        res.end();
       }
-      res.end(JSON.stringify({ error: `upstream failed: ${e.message}` }));
     });
     req.pipe(up);
   })();
@@ -121,7 +135,9 @@ export function startTmdbProxy(): Promise<number | null> {
     const server = createServer(proxy);
     server.on("error", () => {
       // preferred port busy → let the OS pick
+      server.close();
       const s2 = createServer(proxy);
+      s2.on("error", () => resolve(null)); // even the random port failed
       s2.listen(0, "127.0.0.1", () => {
         proxyPort = (s2.address() as { port: number }).port;
         resolve(proxyPort);

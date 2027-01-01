@@ -99,8 +99,15 @@ function onData(chunk: Buffer) {
   while (recvBuffer.length >= 8) {
     const op = recvBuffer.readUInt32LE(0);
     const len = recvBuffer.readUInt32LE(4);
+    // A garbage length means a corrupt stream — bail out instead of buffering
+    // up to 4 GiB of junk.
+    if (len > 1_048_576) {
+      debug("frame too large, dropping connection");
+      onSocketDown();
+      return;
+    }
     if (recvBuffer.length < 8 + len) break;
-    const payload = recvBuffer.subarray(8, 8 + len);
+    const payload = Buffer.from(recvBuffer.subarray(8, 8 + len));
     recvBuffer = recvBuffer.subarray(8 + len);
     try {
       handleFrame(op, JSON.parse(payload.toString("utf8")));
@@ -134,6 +141,14 @@ function tryPaths(paths: string[], index: number) {
 
   sock.once("connect", () => {
     if (settled) return;
+    // State may have changed while the connect chain was in flight (disabled
+    // mid-connect, or a newer socket already won). Destroy this loser.
+    if (!enabled || socket) {
+      settled = true;
+      clearTimeout(timeout);
+      sock.destroy();
+      return;
+    }
     settled = true;
     clearTimeout(timeout);
     debug("connected to", target);
@@ -167,6 +182,9 @@ function doSend() {
       }),
     );
   } catch {
+    // Restore the pending flag so the reconnect re-sends this activity
+    // instead of silently dropping it.
+    hasPending = true;
     onSocketDown();
   }
 }

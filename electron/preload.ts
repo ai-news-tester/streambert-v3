@@ -1,5 +1,12 @@
 import { ipcRenderer, contextBridge } from "electron";
 
+// The bridge must only exist in our own top-level windows — never inside
+// hoster/ad iframes, which could otherwise drive storage, ad-block, RPC,
+// or spawn popouts.
+if (window.top !== window) {
+  throw new Error("streambert bridge: top frame only");
+}
+
 const listeners = new Map<string, Set<(payload: unknown) => void>>();
 
 ipcRenderer.on("sb:event", (_e, channel: string, payload: unknown) => {

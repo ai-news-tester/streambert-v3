@@ -46,6 +46,13 @@ export default function MediaCard({ item, width = "w-[168px]" }: Props) {
             backdropPath: item.backdropPath,
             posterPath: item.posterPath,
             year: item.year,
+            // Continue-watching rows carry resume position
+            ...(item.mediaType === "tv"
+              ? {
+                  season: (item as MediaSummary & { season?: number }).season,
+                  episode: (item as MediaSummary & { episode?: number }).episode,
+                }
+              : {}),
           })
         }
         className="absolute inset-0 hidden items-center justify-center bg-black/40 group-hover:flex"

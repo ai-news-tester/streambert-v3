@@ -17,24 +17,33 @@ export default function SearchPage({ initialQuery = "" }: { initialQuery?: strin
   useEffect(() => {
     const q = query.trim();
     if (q.length < 2) {
+      setLoading(false);
       setResults([]);
       setTotal(0);
       return;
     }
+    let alive = true;
     setLoading(true);
     const t = setTimeout(() => {
       search(q)
         .then((r) => {
+          if (!alive) return;
           setResults(r.results);
           setTotal(r.totalResults);
         })
         .catch(() => {
+          if (!alive) return;
           setResults([]);
           setTotal(0);
         })
-        .finally(() => setLoading(false));
+        .finally(() => {
+          if (alive) setLoading(false);
+        });
     }, 350);
-    return () => clearTimeout(t);
+    return () => {
+      clearTimeout(t);
+      alive = false;
+    };
   }, [query]);
 
   return (

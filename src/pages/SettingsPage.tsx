@@ -14,6 +14,8 @@ export default function SettingsPage() {
 
   useEffect(() => {
     void api()?.adblock.getStats().then((s) => setBlocked(s.blocked));
+    const off = api()?.adblock.onUpdate((s) => setBlocked(s.blocked));
+    return () => off?.();
   }, []);
 
   return (
@@ -137,10 +139,9 @@ function TokenInput() {
       <button
         onClick={() => {
           const t = value.trim();
-          if (t) {
-            setToken(t);
-            update({ tmdbToken: t });
-          }
+          // Empty input = clear the token (Setup reappears to reconfigure).
+          setToken(t);
+          update({ tmdbToken: t });
           setEditing(false);
         }}
         className="accent-bg rounded-lg px-3 py-2 text-xs font-bold"

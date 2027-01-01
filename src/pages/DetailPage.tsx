@@ -17,8 +17,11 @@ export default function DetailPage({ type, id }: { type: "movie" | "tv"; id: num
   const [season, setSeason] = useState<SeasonSummary | null>(null);
   const [eps, setEps] = useState<Episode[]>([]);
   const [epsLoading, setEpsLoading] = useState(false);
+  const [epsErr, setEpsErr] = useState(false);
+  const [epsReload, setEpsReload] = useState(0);
   const open = usePlayer((s) => s.open);
   const { watchlist, watched, toggleWatchlist, markWatched } = useLibrary();
+  const progress = useLibrary((s) => s.progress[`${type}:${id}`]);
 
   useEffect(() => {
     let alive = true;
@@ -40,14 +43,19 @@ export default function DetailPage({ type, id }: { type: "movie" | "tv"; id: num
     if (type !== "tv" || !season || !data) return;
     let alive = true;
     setEpsLoading(true);
+    setEpsErr(false);
     fetchEpisodes("tv", id, season.seasonNumber)
       .then((e) => alive && setEps(e))
-      .catch(() => alive && setEps([]))
+      .catch(() => {
+        if (!alive) return;
+        setEps([]);
+        setEpsErr(true);
+      })
       .finally(() => alive && setEpsLoading(false));
     return () => {
       alive = false;
     };
-  }, [type, id, season, data]);
+  }, [type, id, season, data, epsReload]);
 
   if (error)
     return (
@@ -64,7 +72,6 @@ export default function DetailPage({ type, id }: { type: "movie" | "tv"; id: num
 
   const inList = Boolean(watchlist[`${type}:${id}`]);
   const isWatched = Boolean(watched[`${type}:${id}`]);
-  const progress = useLibrary((s) => s.progress[`${type}:${id}`]);
 
   function playMovie() {
     open({
@@ -224,6 +231,17 @@ export default function DetailPage({ type, id }: { type: "movie" | "tv"; id: num
               ))}
             </div>
 
+            {epsErr && (
+              <div className="mb-3 flex items-center justify-between rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2 text-xs">
+                <span>Couldn't load episodes.</span>
+                <button
+                  onClick={() => setEpsReload((k) => k + 1)}
+                  className="rounded-lg bg-white/10 px-3 py-1 font-semibold hover:bg-white/20"
+                >
+                  Retry
+                </button>
+              </div>
+            )}
             {epsLoading ? (
               <div className="space-y-3">
                 {Array.from({ length: 4 }).map((_, i) => (
@@ -233,7 +251,7 @@ export default function DetailPage({ type, id }: { type: "movie" | "tv"; id: num
             ) : (
               <div className="space-y-2">
                 {eps.map((ep) => {
-                  const epWatched = progress?.season === ep.seasonNumber && progress!.episode! >= ep.episodeNumber;
+                  const epWatched = progress?.season === ep.seasonNumber && progress!.episode! === ep.episodeNumber;
                   return (
                     <button
                       key={ep.id}

@@ -68,13 +68,15 @@ function createWindow() {
 }
 
 // ── Custom titlebar window controls ───────────────────────────────────────────
-ipcMain.on("win:minimize", () => BrowserWindow.getFocusedWindow()?.minimize());
-ipcMain.on("win:maximize", () => {
-  const w = BrowserWindow.getFocusedWindow();
+// Target the sender window, not "whatever has focus" — right after popout:open
+// the focused window may not be the one that asked.
+ipcMain.on("win:minimize", (e) => BrowserWindow.fromWebContents(e.sender)?.minimize());
+ipcMain.on("win:maximize", (e) => {
+  const w = BrowserWindow.fromWebContents(e.sender);
   if (w?.isMaximized()) w.unmaximize();
   else w?.maximize();
 });
-ipcMain.on("win:close", () => BrowserWindow.getFocusedWindow()?.close());
+ipcMain.on("win:close", (e) => BrowserWindow.fromWebContents(e.sender)?.close());
 
 ipcMain.handle("shell:openExternal", (_e, url: string) => {
   // Only known-good https hosts from our own UI ever reach this — embeds cannot.
@@ -122,7 +124,9 @@ function attachEmbedGuards(wc: Electron.WebContents) {
     if (!ours) e.preventDefault();
   });
 }
+let popoutCount = 0;
 ipcMain.handle("popout:open", (_e, target: Record<string, unknown>) => {
+  if (popoutCount >= 3) return false; // a frame must not farm windows
   const search = new URLSearchParams({ d: JSON.stringify(target) }).toString();
   const pop = new BrowserWindow({
     width: 1020,
@@ -144,6 +148,8 @@ ipcMain.handle("popout:open", (_e, target: Record<string, unknown>) => {
     return { action: "deny" };
   });
   attachEmbedGuards(pop.webContents);
+  popoutCount++;
+  pop.once("closed", () => popoutCount--);
   if (isDev && process.env.VITE_DEV_SERVER_URL) {
     void pop.loadURL(`${process.env.VITE_DEV_SERVER_URL}/popout.html?${search}`);
   } else {

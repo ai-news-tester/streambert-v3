@@ -1,6 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import PlayerEmbed from "../components/PlayerEmbed";
 import { useLibrary } from "../store/app";
+import { usePlayer } from "../store/player";
 import { setToken } from "../lib/tmdb";
 import type { PlayTarget } from "../store/player";
 
@@ -21,10 +22,14 @@ function parseTarget(): PlayTarget | null {
 }
 
 export default function PopoutApp() {
-  const target = parseTarget();
+  // Parse once: parseTarget() returns a fresh object each render, which would
+  // re-run effects endlessly if any state ever lands in this component.
+  const [target] = useState(parseTarget);
 
   useEffect(() => {
     setToken(getSavedToken());
+    if (target?.sourceId) usePlayer.getState().setSource(target.sourceId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {

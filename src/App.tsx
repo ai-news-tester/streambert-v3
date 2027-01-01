@@ -53,6 +53,9 @@ export default function App() {
   // Keyboard shortcuts: Ctrl+F search, Alt+← back, Ctrl+1..4 sections.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Never hijack keys while the user is typing in a field.
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       const nav = useNav.getState();
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
         e.preventDefault();

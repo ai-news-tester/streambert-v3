@@ -13,6 +13,8 @@ export interface PlayTarget {
   episode?: number;
   /** full episode list of the current season, for next/prev */
   episodes?: Episode[];
+  /** source chosen in the main window, honoured by the popout */
+  sourceId?: string;
 }
 
 interface PlayerState {
@@ -27,7 +29,7 @@ interface PlayerState {
 export const usePlayer = create<PlayerState>((set) => ({
   target: null,
   sourceId: null,
-  open: (t) => set({ target: t, sourceId: null }),
+  open: (t) => set({ target: t }), // keep sourceId: the user's choice persists across episodes/targets
   close: () => set({ target: null }),
   setSource: (id) => set({ sourceId: id }),
 }));
