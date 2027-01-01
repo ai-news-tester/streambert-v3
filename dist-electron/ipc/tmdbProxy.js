@@ -14,7 +14,7 @@ const electron_1 = require("electron");
 const UPSTREAM_HOST = "api.themoviedb.org";
 const EDGE_DISCOVERY_HOST = "d1.awsstatic.com"; // AWS's own CloudFront distro
 const PREFERRED_PORT = 47293;
-let pinnedEdge = null;
+let pinnedEdges = [];
 let edgeDiscoveredAt = 0;
 let proxyPort = null;
 const EDGE_TTL = 10 * 60 * 1000; // re-discover edges every 10 min
@@ -23,22 +23,28 @@ function discoverEdges() {
         (0, node_dns_1.lookup)(EDGE_DISCOVERY_HOST, { all: true }, (err, addresses) => {
             if (err || !Array.isArray(addresses))
                 return resolve([]);
-            resolve(addresses.map((a) => a.address));
+            const all = addresses.map((a) => a.address);
+            // IPv4 first: IPv6 paths are frequently broken on user networks, and a
+            // dead edge is exactly what this proxy exists to work around.
+            const v4 = all.filter((a) => !a.includes(":"));
+            const v6 = all.filter((a) => a.includes(":"));
+            resolve([...v4, ...v6]);
         });
     });
 }
 async function getEdge() {
     const now = Date.now();
-    if (pinnedEdge && now - edgeDiscoveredAt < EDGE_TTL)
-        return pinnedEdge;
-    const edges = await discoverEdges();
-    pinnedEdge = edges.length ? edges[0] : null;
+    if (pinnedEdges.length && now - edgeDiscoveredAt < EDGE_TTL)
+        return pinnedEdges[0];
+    pinnedEdges = await discoverEdges();
     edgeDiscoveredAt = now;
-    return pinnedEdge;
+    return pinnedEdges[0] ?? null;
 }
 function dropEdge() {
-    pinnedEdge = null;
-    edgeDiscoveredAt = 0;
+    // rotate to the next candidate; re-discover when exhausted
+    pinnedEdges.shift();
+    if (!pinnedEdges.length)
+        edgeDiscoveredAt = 0;
 }
 function proxy(req, res) {
     const cors = {
@@ -118,6 +124,8 @@ function startTmdbProxy() {
     });
 }
 function registerTmdbProxyIpc() {
-    electron_1.ipcMain.handle("tmdb:proxyPort", () => proxyPort);
-    void startTmdbProxy();
+    // Cache the promise so early renderer queries wait for the bind instead of
+    // getting null and losing the fallback for the whole session.
+    const started = startTmdbProxy();
+    electron_1.ipcMain.handle("tmdb:proxyPort", () => started);
 }

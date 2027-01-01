@@ -68,11 +68,14 @@ async function tmdb<T>(path: string, params: Record<string, string> = {}): Promi
 async function tmdbFetch(path: string, qs: URLSearchParams, extraHeaders?: Record<string, string>): Promise<Response> {
   const headers = { Authorization: `Bearer ${token}`, accept: "application/json", ...extraHeaders };
   try {
-    return await fetch(`${BASE}${path}?${qs}`, { headers });
+    return await fetch(`${BASE}${path}?${qs}`, { headers, signal: AbortSignal.timeout(8000) });
   } catch (directErr) {
     if (proxyPort) {
       try {
-        return await fetch(`http://127.0.0.1:${proxyPort}${path}?${qs}`, { headers });
+        return await fetch(`http://127.0.0.1:${proxyPort}${path}?${qs}`, {
+          headers,
+          signal: AbortSignal.timeout(10000),
+        });
       } catch {
         /* fall through */
       }
@@ -85,16 +88,21 @@ async function tmdbFetch(path: string, qs: URLSearchParams, extraHeaders?: Recor
  *  touching the global token (no race with in-flight requests). */
 export async function testTmdbToken(t: string): Promise<{ ok: boolean; status?: number; network?: boolean }> {
   const headers = { Authorization: `Bearer ${t.trim()}`, accept: "application/json" };
+  const read = (res: Response) =>
+    res.ok ? { ok: true } : { ok: false, status: res.status, network: res.status >= 500 };
   try {
-    const res = await fetch(`${BASE}/configuration?language=en-US`, { headers });
-    if (res.ok) return { ok: true };
+    return read(await fetch(`${BASE}/configuration?language=en-US`, { headers, signal: AbortSignal.timeout(8000) }));
   } catch {
     /* direct failed → try proxy */
   }
   if (proxyPort) {
     try {
-      const res = await fetch(`http://127.0.0.1:${proxyPort}/configuration?language=en-US`, { headers });
-      return res.ok ? { ok: true } : { ok: false, status: res.status };
+      return read(
+        await fetch(`http://127.0.0.1:${proxyPort}/configuration?language=en-US`, {
+          headers,
+          signal: AbortSignal.timeout(10000),
+        }),
+      );
     } catch {
       return { ok: false, network: true };
     }
