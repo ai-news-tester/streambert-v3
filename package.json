@@ -1,6 +1,6 @@
 {
   "name": "streambert",
-  "version": "3.0.0-alpha.1",
+  "version": "3.0.0-alpha.3",
   "description": "Streambert v3 — stream and download any Movie, TV Series or Anime. TypeScript rebuild.",
   "author": {
     "name": "truelockmc",
