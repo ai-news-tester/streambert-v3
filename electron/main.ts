@@ -25,10 +25,13 @@ function createWindow() {
     },
   });
 
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+  win.webContents.setWindowOpenHandler(({ url, disposition }) => {
+    // Hoster players fire silent ad pop-unders as "new-window"; deny those.
+    // Genuine user clicks arrive as *-tab and open in the system browser.
+    if (/^https?:/i.test(url) && disposition.endsWith("-tab")) shell.openExternal(url);
     return { action: "deny" };
   });
+  attachEmbedGuards(win.webContents);
 
   if (isDev && process.env.VITE_DEV_SERVER_URL) {
     win.loadURL(process.env.VITE_DEV_SERVER_URL);
@@ -73,6 +76,13 @@ ipcMain.on("win:close", () => BrowserWindow.getFocusedWindow()?.close());
 
 // ── Popout player ─────────────────────────────────────────────────────────────
 // Small always-closable window hosting the same player embed.
+// Embeds must never spawn popup windows or ask for notifications —
+// hoster players abuse both for ads.
+function attachEmbedGuards(wc: Electron.WebContents) {
+  wc.session.setPermissionRequestHandler((_wc2, permission, callback) => {
+    callback(permission !== "notifications");
+  });
+}
 ipcMain.handle("popout:open", (_e, target: Record<string, unknown>) => {
   const search = new URLSearchParams({ d: JSON.stringify(target) }).toString();
   const pop = new BrowserWindow({
@@ -90,8 +100,12 @@ ipcMain.handle("popout:open", (_e, target: Record<string, unknown>) => {
       sandbox: false,
     },
   });
+  pop.webContents.setWindowOpenHandler(({ url, disposition }) => {
+    if (/^https?:/i.test(url) && disposition.endsWith("-tab")) shell.openExternal(url);
+    return { action: "deny" };
+  });
+  attachEmbedGuards(pop.webContents);
   if (isDev && process.env.VITE_DEV_SERVER_URL) {
-    void pop.loadURL(`${process.env.VITE_DEV_SERVER_URL}/popout.html?${search}`);
   } else {
     void pop.loadFile(path.join(__dirname, "../dist/popout.html"), { search });
   }
