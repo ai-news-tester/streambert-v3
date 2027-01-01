@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
+import { detail, episodes as fetchEpisodes } from "../lib/tmdb";
 import { getSourceUrl, PLAYER_SOURCES, sourceIsMovieOnly, sourceNeedsImdb, getSource } from "../lib/sources";
-import type { Episode } from "../lib/types";
+import type { Episode, SeasonSummary } from "../lib/types";
 import { useSettings, api } from "../store/app";
 import { usePlayer, type PlayTarget } from "../store/player";
 
@@ -24,6 +25,9 @@ export default function PlayerEmbed({ target, onClose, onMenu, onNext }: Props) 
   const [loadError, setLoadError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [frameLoaded, setFrameLoaded] = useState(false);
+  const [seasons, setSeasons] = useState<SeasonSummary[]>([]);
+  const [seasonEps, setSeasonEps] = useState<Episode[]>(target.episodes ?? []);
+  const [switching, setSwitching] = useState(false);
 
   const available = PLAYER_SOURCES.filter(
     (s) => !s.async && (!sourceIsMovieOnly(s.id) || target.type === "movie"),
@@ -68,6 +72,47 @@ export default function PlayerEmbed({ target, onClose, onMenu, onNext }: Props) 
     const t = setTimeout(() => setLoadError(true), 20000);
     return () => clearTimeout(t);
   }, [frameLoaded, needsImdb, url, reloadKey]);
+
+  // ── Season/episode picker data (tv) ───────────────────────────────────
+  const isTv = target.type === "tv";
+  useEffect(() => {
+    if (!isTv) return;
+    let alive = true;
+    detail("tv", target.id)
+      .then((d) => alive && setSeasons(d.seasons.filter((s) => s.seasonNumber > 0)))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [isTv, target.id]);
+  useEffect(() => {
+    if (!isTv) return;
+    let alive = true;
+    fetchEpisodes("tv", target.id, target.season ?? 1)
+      .then((e) => alive && setSeasonEps(e))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [isTv, target.id, target.season]);
+
+  function switchSeason(season: number) {
+    if (switching) return;
+    setSwitching(true);
+    setLoadError(false);
+    fetchEpisodes("tv", target.id, season)
+      .then((e) => {
+        setSeasonEps(e);
+        usePlayer.setState({ target: { ...target, season, episode: 1, episodes: e } });
+      })
+      .catch(() => {})
+      .finally(() => setSwitching(false));
+  }
+
+  function switchEpisode(episode: number) {
+    setLoadError(false);
+    usePlayer.setState({ target: { ...target, episode, episodes: seasonEps } });
+  }
 
   return (
     <div className="flex h-full flex-col bg-black">
@@ -138,6 +183,36 @@ export default function PlayerEmbed({ target, onClose, onMenu, onNext }: Props) 
             </option>
           ))}
         </select>
+
+        {isTv && seasons.length > 0 && (
+          <select
+            value={target.season ?? 1}
+            disabled={switching}
+            onChange={(e) => switchSeason(Number(e.target.value))}
+            className="rounded-lg border border-white/15 bg-[var(--bg-raise)] px-3 py-1.5 text-xs outline-none"
+            title="Season"
+          >
+            {seasons.map((s) => (
+              <option key={s.seasonNumber} value={s.seasonNumber}>
+                {s.seasonNumber === 0 ? "Specials" : `Season ${s.seasonNumber}`}
+              </option>
+            ))}
+          </select>
+        )}
+        {isTv && seasonEps.length > 0 && (
+          <select
+            value={target.episode ?? 1}
+            onChange={(e) => switchEpisode(Number(e.target.value))}
+            className="max-w-44 rounded-lg border border-white/15 bg-[var(--bg-raise)] px-3 py-1.5 text-xs outline-none"
+            title="Episode"
+          >
+            {seasonEps.map((ep) => (
+              <option key={ep.episodeNumber} value={ep.episodeNumber}>
+                E{ep.episodeNumber} · {ep.name}
+              </option>
+            ))}
+          </select>
+        )}
 
         <button
           onClick={() => {
