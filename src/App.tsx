@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { useNav, useSettings, api } from "./store/app";
 import { usePlayer } from "./store/player";
-import { setToken, setApiErrorHandlers } from "./lib/tmdb";
+import { setToken, setApiErrorHandlers, setProxyPort } from "./lib/tmdb";
 import Sidebar from "./components/Sidebar";
 import SetupScreen from "./components/SetupScreen";
 import HomePage from "./pages/HomePage";
@@ -18,6 +18,11 @@ declare const __TMDB_TOKEN_DEFAULT__: string;
 export default function App() {
   const current = useNav((s) => s.current);
   const { settings, update } = useSettings();
+
+  // Pick up the main-process TMDB fallback proxy port (edge pinning).
+  useEffect(() => {
+    void api()?.tmdb.getProxyPort().then((p) => p && setProxyPort(p));
+  }, []);
 
   // Init TMDB token: user setting wins over build-time default.
   useEffect(() => {

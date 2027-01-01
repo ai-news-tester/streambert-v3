@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useSettings } from "../store/app";
-import { setToken } from "../lib/tmdb";
+import { setToken, testTmdbToken } from "../lib/tmdb";
 
 export default function SetupScreen() {
   const { settings, update } = useSettings();
@@ -12,26 +12,19 @@ export default function SetupScreen() {
     const t = value.trim();
     setTesting("testing");
     setFailReason("");
-    try {
-      const res = await fetch("https://api.themoviedb.org/3/configuration", {
-        headers: { Authorization: `Bearer ${t}` },
-      });
-      if (res.ok) {
-        setToken(t);
-        update({ tmdbToken: t });
-        setTesting("ok");
-      } else if (res.status === 401 || res.status === 403) {
-        setTesting("fail");
-        setFailReason(`Token rejected by TMDB (HTTP ${res.status}). Get a fresh one at themoviedb.org → Settings → API.`);
-      } else {
-        setTesting("fail");
-        setFailReason(`TMDB answered with HTTP ${res.status}.`);
-      }
-    } catch (e) {
+    const r = await testTmdbToken(t);
+    if (r.ok) {
+      setToken(t);
+      update({ tmdbToken: t });
+      setTesting("ok");
+    } else if (r.network) {
       setTesting("fail");
       setFailReason(
-        `Cannot reach api.themoviedb.org (${e instanceof Error ? e.message : "network error"}). Your connection to TMDB is blocked or down — the token itself may be fine. Try a VPN or another network, or save anyway below.`,
+        "Cannot reach api.themoviedb.org, even through the fallback proxy. Your connection to TMDB is blocked or down — the token itself may be fine. Try a VPN or another network, or save anyway below.",
       );
+    } else {
+      setTesting("fail");
+      setFailReason(`Token rejected by TMDB (HTTP ${r.status}). Get a fresh one at themoviedb.org → Settings → API.`);
     }
   }
 

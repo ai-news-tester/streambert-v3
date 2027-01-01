@@ -37,4 +37,7 @@ contextBridge.exposeInMainWorld("streambert", {
     setEnabled: (enabled: boolean) => ipcRenderer.invoke("rpc:setEnabled", enabled),
     activity: (activity: unknown) => ipcRenderer.invoke("rpc:activity", activity),
   },
+  tmdb: {
+    getProxyPort: () => ipcRenderer.invoke("tmdb:proxyPort"),
+  },
 });

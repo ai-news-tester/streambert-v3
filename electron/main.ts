@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { registerNetIpc } from "./ipc/net";
 import { registerStorageIpc } from "./ipc/storage";
 import { registerDiscordIpc } from "./ipc/discord";
+import { registerTmdbProxyIpc } from "./ipc/tmdbProxy";
 
 const isDev = !app.isPackaged;
 
@@ -105,6 +106,7 @@ app.whenReady().then(() => {
   registerNetIpc(session.defaultSession);
   registerStorageIpc();
   registerDiscordIpc();
+  registerTmdbProxyIpc();
   createWindow();
 
   app.on("activate", () => {

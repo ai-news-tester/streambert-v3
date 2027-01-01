@@ -38,6 +38,7 @@ const path = __importStar(require("node:path"));
 const net_1 = require("./ipc/net");
 const storage_1 = require("./ipc/storage");
 const discord_1 = require("./ipc/discord");
+const tmdbProxy_1 = require("./ipc/tmdbProxy");
 const isDev = !electron_1.app.isPackaged;
 let win = null;
 function createWindow() {
@@ -133,6 +134,7 @@ electron_1.app.whenReady().then(() => {
     (0, net_1.registerNetIpc)(electron_1.session.defaultSession);
     (0, storage_1.registerStorageIpc)();
     (0, discord_1.registerDiscordIpc)();
+    (0, tmdbProxy_1.registerTmdbProxyIpc)();
     createWindow();
     electron_1.app.on("activate", () => {
         if (electron_1.BrowserWindow.getAllWindows().length === 0)

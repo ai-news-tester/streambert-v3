@@ -18,6 +18,17 @@ let token = "";
 let onAuthError: (() => void) | null = null;
 let onUnreachable: (() => void) | null = null;
 
+// Localhost proxy port (main process, CloudFront edge pinning) for networks
+// where the direct api.themoviedb.org edge is unreachable.
+let proxyPort: number | null = null;
+
+export function setProxyPort(p: number | null) {
+  proxyPort = p;
+}
+export function getProxyPort() {
+  return proxyPort;
+}
+
 export function setToken(t: string) {
   token = t.trim();
 }
@@ -48,15 +59,7 @@ async function tmdb<T>(path: string, params: Record<string, string> = {}): Promi
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < TTL) return hit.data as T;
 
-  let res: Response;
-  try {
-    res = await fetch(`${BASE}${path}?${qs}`, {
-      headers: { Authorization: `Bearer ${token}`, accept: "application/json" },
-    });
-  } catch {
-    onUnreachable?.();
-    throw new Error(`TMDB unreachable: ${path}`);
-  }
+  const res = await tmdbFetch(path, qs);
   if (res.status === 401) {
     onAuthError?.();
     throw new Error("TMDB auth failed (401) — check your API token");
@@ -65,6 +68,39 @@ async function tmdb<T>(path: string, params: Record<string, string> = {}): Promi
   const data = (await res.json()) as T;
   cache.set(key, { at: Date.now(), data });
   return data;
+}
+
+/** Direct TMDB first; on network failure, fall back to the main-process
+ *  localhost proxy (CloudFront edge pinning). HTTP status codes pass through
+ *  unchanged — only network-level failures trigger the fallback. */
+async function tmdbFetch(path: string, qs: URLSearchParams, extraHeaders?: Record<string, string>): Promise<Response> {
+  const headers = { Authorization: `Bearer ${token}`, accept: "application/json", ...extraHeaders };
+  try {
+    return await fetch(`${BASE}${path}?${qs}`, { headers });
+  } catch (directErr) {
+    if (proxyPort) {
+      try {
+        return await fetch(`http://127.0.0.1:${proxyPort}${path}?${qs}`, { headers });
+      } catch {
+        /* fall through */
+      }
+    }
+    throw directErr;
+  }
+}
+
+/** Setup-screen helper: verifies a token with the same failover. */
+export async function testTmdbToken(t: string): Promise<{ ok: boolean; status?: number; network?: boolean }> {
+  const prevToken = token;
+  token = t.trim();
+  try {
+    const res = await tmdbFetch("/3/configuration", new URLSearchParams());
+    return res.ok ? { ok: true } : { ok: false, status: res.status };
+  } catch {
+    return { ok: false, network: true };
+  } finally {
+    token = prevToken;
+  }
 }
 
 // ── Mapping helpers ───────────────────────────────────────────────────────────

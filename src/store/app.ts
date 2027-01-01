@@ -32,6 +32,9 @@ export interface WindowApi {
     setEnabled: (enabled: boolean) => Promise<void>;
     activity: (activity: Record<string, unknown> | null) => Promise<void>;
   };
+  tmdb: {
+    getProxyPort: () => Promise<number | null>;
+  };
 }
 
 declare global {
