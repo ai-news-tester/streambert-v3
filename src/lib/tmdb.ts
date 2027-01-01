@@ -87,15 +87,22 @@ async function tmdbFetch(path: string, qs: URLSearchParams, extraHeaders?: Recor
   try {
     return await fetch(`${BASE}${path}?${qs}`, { headers: auth.headers, signal: AbortSignal.timeout(8000) });
   } catch (directErr) {
+    // Some networks block individual CloudFront edges (EACCES at connect).
+    // The main-process proxy rotates edges on every failure, so retry it a
+    // few times before giving up.
     if (proxyPort) {
-      try {
-        return await fetch(`http://127.0.0.1:${proxyPort}${path}?${qs}`, {
-          headers: auth.headers,
-          signal: AbortSignal.timeout(10000),
-        });
-      } catch {
-        /* fall through */
+      let lastErr: unknown = directErr;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          return await fetch(`http://127.0.0.1:${proxyPort}${path}?${qs}`, {
+            headers: auth.headers,
+            signal: AbortSignal.timeout(10000),
+          });
+        } catch (e) {
+          lastErr = e;
+        }
       }
+      throw lastErr;
     }
     throw directErr;
   }
@@ -115,16 +122,19 @@ export async function testTmdbToken(t: string): Promise<{ ok: boolean; status?: 
     /* direct failed → try proxy */
   }
   if (proxyPort) {
-    try {
-      return read(
-        await fetch(`http://127.0.0.1:${proxyPort}/configuration?${qs}`, {
-          headers: auth.headers,
-          signal: AbortSignal.timeout(10000),
-        }),
-      );
-    } catch {
-      return { ok: false, network: true };
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        return read(
+          await fetch(`http://127.0.0.1:${proxyPort}/configuration?${qs}`, {
+            headers: auth.headers,
+            signal: AbortSignal.timeout(10000),
+          }),
+        );
+      } catch {
+        /* rotate to next edge and retry */
+      }
     }
+    return { ok: false, network: true };
   }
   return { ok: false, network: true };
 }
