@@ -118,6 +118,44 @@ const BLOCKED_KEYWORDS = ["/ads/", "/adserver", "/pagead/", "/banner-ad", "/popu
 let blockedCount = 0;
 let adblockEnabled = true;
 
+// ── Cloudflare pre-warm for wall-guarded hosters ─────────────────────────────
+// multiembed.mov redirects to streamingnow.mov which sits behind a Cloudflare
+// managed challenge. Managed challenges usually auto-solve for a genuine
+// browser fingerprint, so we race it in a hidden window the first time a
+// player actually requests the domain: whichever context solves first plants
+// the cf_clearance cookie in the shared session, and the visible iframe
+// loads straight through. Interactive challenges still fall back to the
+// user clicking inside the iframe once.
+const cfPrewarmed = new Set<string>();
+
+function prewarmCloudflare(ses: Session, url: string, host: string) {
+  if (cfPrewarmed.has(host)) return;
+  cfPrewarmed.add(host);
+  const w = new BrowserWindow({
+    show: false,
+    width: 480,
+    height: 480,
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  w.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  void w.loadURL(url).catch(() => {});
+  let checks = 0;
+  const timer = setInterval(() => {
+    checks++;
+    ses.cookies
+      .get({ domain: host.replace(/^www\./, "") })
+      .then((cookies) => {
+        if (cookies.some((c) => c.name === "cf_clearance") || checks > 30) {
+          clearInterval(timer);
+          if (!w.isDestroyed()) w.destroy();
+        }
+      })
+      .catch(() => {});
+  }, 2000);
+}
+
+const CF_WALL_DOMAINS = /(^|\.)multiembed\.mov$|(^|\.)streamingnow\.mov$/;
+
 const statsSubs = new Set<() => void>();
 
 function shouldBlock(url: string): boolean {
@@ -148,6 +186,16 @@ export function registerNetIpc(ses: Session) {
       statsSubs.forEach((fn) => fn());
       callback({ cancel: true });
       return;
+    }
+    // Kick the Cloudflare pre-warm when a player document first hits a
+    // wall-guarded hoster.
+    if (details.resourceType === "mainFrame" || details.resourceType === "subFrame") {
+      try {
+        const u = new URL(details.url);
+        if (CF_WALL_DOMAINS.test(u.hostname)) prewarmCloudflare(ses, details.url, u.hostname);
+      } catch {
+        /* not a URL we care about */
+      }
     }
     callback({});
   });
