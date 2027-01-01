@@ -50,7 +50,7 @@ jobs:
       - name: Announce release on Discord
         env:
           WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL }}
-          TAG: ${{ gitea.ref_name }}
+          TAG: ${{ github.ref_name }}
         run: |
           if [ -z "$WEBHOOK" ]; then
             echo "DISCORD_WEBHOOK_URL not set — skipping announcement"
