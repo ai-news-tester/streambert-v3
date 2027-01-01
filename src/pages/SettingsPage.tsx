@@ -67,7 +67,7 @@ export default function SettingsPage() {
         <Row label="Ad-block" hint={blocked != null ? `${blocked.toLocaleString()} ads/trackers blocked this session` : "Blocks ads and trackers inside hoster embeds."}>
           <Toggle checked={settings.adblockEnabled} onChange={(v) => update({ adblockEnabled: v })} />
         </Row>
-        <Row label="TMDB token" hint="Free read token from themoviedb.org → Settings → API. Stored locally only.">
+        <Row label="TMDB token" hint="v4 read token (eyJ…) or v3 API key (32 chars) from themoviedb.org → Settings → API. Stored locally only.">
           <TokenInput />
         </Row>
       </Section>
@@ -131,7 +131,7 @@ function TokenInput() {
       <input
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        placeholder="eyJhbGciOi…"
+        placeholder="eyJ… or 32-char v3 key"
         className="w-56 rounded-lg border border-white/15 bg-[var(--bg-raise)] px-3 py-2 font-mono text-xs outline-none focus:border-[var(--accent)]"
       />
       <button

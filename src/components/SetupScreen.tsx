@@ -39,8 +39,9 @@ export default function SetupScreen() {
       <div className="w-full max-w-md p-8">
         <h1 className="accent-text mb-1 text-4xl font-black">Streambert</h1>
         <p className="mb-8 text-sm text-[var(--text-dim)]">
-          One-time setup. Paste your free TMDB API Read Access Token — it's stored locally and never leaves your
-          machine.
+          One-time setup. Paste either TMDB credential — the v4 <b>API Read Access Token</b> (starts with "eyJ") or
+          the v3 <b>API Key</b> (32 characters). Both work; the v3 key travels in the URL, which is the most
+          compatible option. Stored locally, never leaves your machine.
         </p>
         <textarea
           value={value}
@@ -48,7 +49,7 @@ export default function SetupScreen() {
             setValue(e.target.value);
             setTesting("idle");
           }}
-          placeholder="eyJhbGciOiJIUzI1NiJ9…"
+          placeholder="v4 Read Access Token (eyJ…) or v3 API key (32 characters)"
           rows={4}
           className="w-full resize-none rounded-lg border border-white/10 bg-[var(--bg-card)] p-3 font-mono text-xs outline-none focus:border-[var(--accent)]"
         />
@@ -68,7 +69,8 @@ export default function SetupScreen() {
           </button>
         )}
         <p className="mt-6 text-center text-xs text-[var(--text-dim)]">
-          Guide: <span className="underline">themoviedb.org/settings/api</span> → "API Read Access Token"
+          Guide: <span className="underline">themoviedb.org/settings/api</span> → "API Key (v3 auth)" or "API Read
+          Access Token (v4 auth)"
         </p>
       </div>
     </div>

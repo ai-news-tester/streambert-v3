@@ -62,18 +62,35 @@ async function tmdb<T>(path: string, params: Record<string, string> = {}): Promi
   return data;
 }
 
+/** Dual auth: v4 read tokens ("eyJ…") go as a Bearer header, v3 API keys
+ *  (32-hex) go as an api_key URL parameter — the latter survives middleboxes
+ *  that mangle headers. */
+export function isV4Token(t: string) {
+  return t.trim().startsWith("eyJ");
+}
+
+function authQueryAndHeaders(value: string, extraHeaders?: Record<string, string>) {
+  const headers: Record<string, string> = { accept: "application/json", ...extraHeaders };
+  const qs: Record<string, string> = {};
+  const t = value.trim();
+  if (isV4Token(t)) headers.Authorization = `Bearer ${t}`;
+  else qs.api_key = t;
+  return { headers, qs };
+}
+
 /** Direct TMDB first; on network failure, fall back to the main-process
  *  localhost proxy (CloudFront edge pinning). HTTP status codes pass through
  *  unchanged — only network-level failures trigger the fallback. */
 async function tmdbFetch(path: string, qs: URLSearchParams, extraHeaders?: Record<string, string>): Promise<Response> {
-  const headers = { Authorization: `Bearer ${token}`, accept: "application/json", ...extraHeaders };
+  const auth = authQueryAndHeaders(token, extraHeaders);
+  for (const [k, v] of Object.entries(auth.qs)) qs.set(k, v);
   try {
-    return await fetch(`${BASE}${path}?${qs}`, { headers, signal: AbortSignal.timeout(8000) });
+    return await fetch(`${BASE}${path}?${qs}`, { headers: auth.headers, signal: AbortSignal.timeout(8000) });
   } catch (directErr) {
     if (proxyPort) {
       try {
         return await fetch(`http://127.0.0.1:${proxyPort}${path}?${qs}`, {
-          headers,
+          headers: auth.headers,
           signal: AbortSignal.timeout(10000),
         });
       } catch {
@@ -84,22 +101,24 @@ async function tmdbFetch(path: string, qs: URLSearchParams, extraHeaders?: Recor
   }
 }
 
-/** Setup-screen helper: verifies a token with the same failover, without
- *  touching the global token (no race with in-flight requests). */
+/** Setup-screen helper: verifies a v4 token OR v3 api_key with the same
+ *  failover, without touching the global token (no race with in-flight
+ *  requests). */
 export async function testTmdbToken(t: string): Promise<{ ok: boolean; status?: number; network?: boolean }> {
-  const headers = { Authorization: `Bearer ${t.trim()}`, accept: "application/json" };
+  const auth = authQueryAndHeaders(t);
   const read = (res: Response) =>
     res.ok ? { ok: true } : { ok: false, status: res.status, network: res.status >= 500 };
+  const qs = new URLSearchParams({ language: "en-US", ...auth.qs });
   try {
-    return read(await fetch(`${BASE}/configuration?language=en-US`, { headers, signal: AbortSignal.timeout(8000) }));
+    return read(await fetch(`${BASE}/configuration?${qs}`, { headers: auth.headers, signal: AbortSignal.timeout(8000) }));
   } catch {
     /* direct failed → try proxy */
   }
   if (proxyPort) {
     try {
       return read(
-        await fetch(`http://127.0.0.1:${proxyPort}/configuration?language=en-US`, {
-          headers,
+        await fetch(`http://127.0.0.1:${proxyPort}/configuration?${qs}`, {
+          headers: auth.headers,
           signal: AbortSignal.timeout(10000),
         }),
       );
