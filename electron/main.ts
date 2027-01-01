@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, session, shell } from "electron";
+import { app, BrowserWindow, ipcMain, Menu, session, shell } from "electron";
 import * as path from "node:path";
 import { registerNetIpc } from "./ipc/net";
 import { registerStorageIpc } from "./ipc/storage";
@@ -6,6 +6,10 @@ import { registerDiscordIpc, discordShutdown } from "./ipc/discord";
 import { registerTmdbProxyIpc } from "./ipc/tmdbProxy";
 
 const isDev = !app.isPackaged;
+
+// Prod has no use for the default menu (Ctrl+R would nuke player state, and
+// devtools accelerators invite poking at embeds).
+app.whenReady().then(() => Menu.setApplicationMenu(null));
 
 let win: BrowserWindow | null = null;
 
@@ -21,7 +25,7 @@ function createWindow() {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      sandbox: true,
     },
   });
 
@@ -73,10 +77,16 @@ ipcMain.on("win:maximize", () => {
 ipcMain.on("win:close", () => BrowserWindow.getFocusedWindow()?.close());
 
 ipcMain.handle("shell:openExternal", (_e, url: string) => {
-  // Only https links from our own UI ever reach this — embeds cannot.
-  if (typeof url === "string" && /^https:\/\//i.test(url)) {
-    void shell.openExternal(url);
-    return true;
+  // Only known-good https hosts from our own UI ever reach this — embeds cannot.
+  const allowed = ["imdb.com", "www.imdb.com", "themoviedb.org", "www.themoviedb.org"];
+  try {
+    const host = new URL(url).hostname;
+    if (typeof url === "string" && /^https:$/i.test(new URL(url).protocol) && allowed.includes(host)) {
+      void shell.openExternal(url);
+      return true;
+    }
+  } catch {
+    /* fall through */
   }
   return false;
 });
@@ -126,7 +136,7 @@ ipcMain.handle("popout:open", (_e, target: Record<string, unknown>) => {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      sandbox: true,
     },
   });
   pop.webContents.setWindowOpenHandler(({ url }) => {
@@ -135,6 +145,7 @@ ipcMain.handle("popout:open", (_e, target: Record<string, unknown>) => {
   });
   attachEmbedGuards(pop.webContents);
   if (isDev && process.env.VITE_DEV_SERVER_URL) {
+    void pop.loadURL(`${process.env.VITE_DEV_SERVER_URL}/popout.html?${search}`);
   } else {
     void pop.loadFile(path.join(__dirname, "../dist/popout.html"), { search });
   }

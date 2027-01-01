@@ -19,8 +19,12 @@ function load(): Record<string, unknown> {
 }
 
 function save() {
-  fs.mkdirSync(path.dirname(file()), { recursive: true });
-  fs.writeFileSync(file(), JSON.stringify(data, null, 2));
+  try {
+    fs.mkdirSync(path.dirname(file()), { recursive: true });
+    fs.writeFileSync(file(), JSON.stringify(data, null, 2));
+  } catch (e) {
+    console.error("[storage] save failed", e);
+  }
 }
 
 export function registerStorageIpc() {
@@ -38,6 +42,7 @@ export function registerStorageIpc() {
 const imdbCache = new Map<string, string | null>();
 
 ipcMain.handle("ids:imdb", async (_e, type: string, tmdbId: number, token?: string) => {
+  if (type !== "movie" && type !== "tv") return null;
   const cacheKey = `${type}:${tmdbId}`;
   if (imdbCache.has(cacheKey)) return imdbCache.get(cacheKey)!;
   if (!token) return null;

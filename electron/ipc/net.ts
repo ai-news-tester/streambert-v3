@@ -185,6 +185,30 @@ export function registerNetIpc(ses: Session) {
     callback({ requestHeaders: headers });
   });
 
+  // ── Strict CSP for our own pages (app UI, not embeds) ─────────────────────
+  // file:// responses only, so dev-server and hoster frames are unaffected.
+  const CSP = [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: https:",
+    "media-src 'self' blob:",
+    "connect-src 'self' https: http://127.0.0.1:* http://localhost:*",
+    "frame-src https:",
+    "font-src 'self' data:",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
+  ].join("; ");
+  ses.webRequest.onHeadersReceived({ urls: ["file://*/*"] }, (details, callback) => {
+    callback({
+      responseHeaders: {
+        ...details.responseHeaders,
+        "Content-Security-Policy": [CSP],
+      },
+    });
+  });
+
   // ── IPC ─────────────────────────────────────────────────────────────────────
   ipcMain.handle("adblock:getStats", () => ({ blocked: blockedCount, enabled: adblockEnabled }));
   ipcMain.handle("adblock:setEnabled", (_e, enabled: boolean) => {
