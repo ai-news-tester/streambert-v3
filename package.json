@@ -2,6 +2,10 @@
   "name": "streambert",
   "version": "3.0.0-alpha.1",
   "description": "Streambert v3 — stream and download any Movie, TV Series or Anime. TypeScript rebuild.",
+  "author": {
+    "name": "truelockmc",
+    "email": "anonyson@proton.me"
+  },
   "license": "GPL-3.0",
   "private": true,
   "main": "dist-electron/main.js",
