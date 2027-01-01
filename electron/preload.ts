@@ -40,4 +40,7 @@ contextBridge.exposeInMainWorld("streambert", {
   tmdb: {
     getProxyPort: () => ipcRenderer.invoke("tmdb:proxyPort"),
   },
+  shell: {
+    openExternal: (url: string) => ipcRenderer.invoke("shell:openExternal", url),
+  },
 });

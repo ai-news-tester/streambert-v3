@@ -52,6 +52,18 @@ const BLOCKED_DOMAIN_SUFFIXES = [
   "trafficjunky.net",
   "hilltopads.net",
   "clickaine.com",
+  "adsterra.com",
+  "monetag.com",
+  "clickadu.com",
+  "ad-maven.com",
+  "onclickalgo.com",
+  "onclckpro.com",
+  "onclickperformance.com",
+  "propu.sh",
+  "poptm.com",
+  "adplexity.com",
+  "zroiw2.com",
+  "rtb123.com",
 ];
 
 // Path-fragment rules only: first-party paths like a bundled prebid.js build

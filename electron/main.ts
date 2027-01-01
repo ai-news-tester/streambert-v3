@@ -25,10 +25,8 @@ function createWindow() {
     },
   });
 
-  win.webContents.setWindowOpenHandler(({ url, disposition }) => {
-    // Hoster players fire silent ad pop-unders as "new-window"; deny those.
-    // Genuine user clicks arrive as *-tab and open in the system browser.
-    if (/^https?:/i.test(url) && disposition.endsWith("-tab")) shell.openExternal(url);
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (process.env.SB_LOG) console.log("[popup blocked]", url);
     return { action: "deny" };
   });
   attachEmbedGuards(win.webContents);
@@ -74,13 +72,29 @@ ipcMain.on("win:maximize", () => {
 });
 ipcMain.on("win:close", () => BrowserWindow.getFocusedWindow()?.close());
 
-// ── Popout player ─────────────────────────────────────────────────────────────
+ipcMain.handle("shell:openExternal", (_e, url: string) => {
+  // Only https links from our own UI ever reach this — embeds cannot.
+  if (typeof url === "string" && /^https:\/\//i.test(url)) {
+    void shell.openExternal(url);
+    return true;
+  }
+  return false;
+});
+
+// ── Popout player ─────────────────────────────────────────────────────────────────────
 // Small always-closable window hosting the same player embed.
 // Embeds must never spawn popup windows or ask for notifications —
 // hoster players abuse both for ads.
 function attachEmbedGuards(wc: Electron.WebContents) {
   wc.session.setPermissionRequestHandler((_wc2, permission, callback) => {
-    callback(permission !== "notifications");
+    // Embeds only ever need fullscreen/pointer-lock for playback; deny the
+    // rest (notifications, geolocation, media, midi, …) — they are ad vectors.
+    callback(permission === "fullscreen" || permission === "pointerLock");
+  });
+  // Framebusting guard: iframes must never navigate our top-level window.
+  wc.on("will-navigate", (e, url) => {
+    const ours = /^(file:|devtools:)/i.test(url) || (process.env.VITE_DEV_SERVER_URL && url.startsWith(process.env.VITE_DEV_SERVER_URL));
+    if (!ours) e.preventDefault();
   });
 }
 ipcMain.handle("popout:open", (_e, target: Record<string, unknown>) => {
@@ -100,8 +114,8 @@ ipcMain.handle("popout:open", (_e, target: Record<string, unknown>) => {
       sandbox: false,
     },
   });
-  pop.webContents.setWindowOpenHandler(({ url, disposition }) => {
-    if (/^https?:/i.test(url) && disposition.endsWith("-tab")) shell.openExternal(url);
+  pop.webContents.setWindowOpenHandler(({ url }) => {
+    if (process.env.SB_LOG) console.log("[popup blocked]", url);
     return { action: "deny" };
   });
   attachEmbedGuards(pop.webContents);

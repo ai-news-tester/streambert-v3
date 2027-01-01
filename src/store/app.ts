@@ -35,6 +35,9 @@ export interface WindowApi {
   tmdb: {
     getProxyPort: () => Promise<number | null>;
   };
+  shell: {
+    openExternal: (url: string) => Promise<boolean>;
+  };
 }
 
 declare global {

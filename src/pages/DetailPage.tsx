@@ -195,14 +195,12 @@ export default function DetailPage({ type, id }: { type: "movie" | "tv"; id: num
                 </button>
               )}
               {data.imdbId && (
-                <a
-                  href={`https://www.imdb.com/title/${data.imdbId}`}
-                  target="_blank"
-                  rel="noreferrer"
+                <button
+                  onClick={() => void window.streambert?.shell.openExternal(`https://www.imdb.com/title/${data.imdbId}`)}
                   className="rounded-lg bg-white/10 px-4 py-2.5 text-sm font-semibold hover:bg-white/20"
                 >
                   IMDb ↗
-                </a>
+                </button>
               )}
             </div>
           </div>
