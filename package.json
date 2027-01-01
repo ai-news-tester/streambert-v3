@@ -1,6 +1,6 @@
 {
   "name": "streambert",
-  "version": "3.0.0-alpha.3",
+  "version": "3.0.0-alpha.5",
   "description": "Streambert v3 — stream and download any Movie, TV Series or Anime. TypeScript rebuild.",
   "author": {
     "name": "truelockmc",
@@ -32,6 +32,8 @@
       "target": ["nsis"]
     },
     "nsis": {
+      "include": "build/installer.nsh",
+      "deleteAppDataOnUninstall": false,
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
