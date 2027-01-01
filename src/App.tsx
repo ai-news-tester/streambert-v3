@@ -2,6 +2,7 @@ import { useEffect, useMemo } from "react";
 import { useNav, useSettings, api } from "./store/app";
 import { usePlayer } from "./store/player";
 import { setToken, setProxyPort } from "./lib/tmdb";
+import { getSource } from "./lib/sources";
 import Sidebar from "./components/Sidebar";
 import SetupScreen from "./components/SetupScreen";
 import HomePage from "./pages/HomePage";
@@ -35,20 +36,23 @@ export default function App() {
   }, [settings.discordRpc]);
 
   const playing = usePlayer((s) => s.target);
+  const playingSource = usePlayer((s) => s.sourceId);
   useEffect(() => {
     if (playing && settings.discordRpc) {
       void api()?.rpc.activity({
+        // type 3 = WATCHING: Discord shows "Watching <title>" instead of "Playing"
+        type: 3,
         details: playing.title,
         state:
           playing.type === "tv" && playing.season != null
-            ? `S${playing.season}${playing.episode != null ? ` · E${playing.episode}` : ""}`
-            : "Movie",
+            ? `S${playing.season}${playing.episode != null ? ` · E${playing.episode}` : ""} · ${getSource(playingSource ?? settings.defaultSource).label}`
+            : getSource(playingSource ?? settings.defaultSource).label,
         startTimestamp: Math.floor(Date.now() / 1000),
       });
     } else {
       void api()?.rpc.activity(null);
     }
-  }, [playing, settings.discordRpc]);
+  }, [playing, playingSource, settings.discordRpc, settings.defaultSource]);
 
   // Keyboard shortcuts: Ctrl+F search, Alt+← back, Ctrl+1..4 sections.
   useEffect(() => {
