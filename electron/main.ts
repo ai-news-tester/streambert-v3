@@ -85,12 +85,27 @@ ipcMain.handle("shell:openExternal", (_e, url: string) => {
 // Small always-closable window hosting the same player embed.
 // Embeds must never spawn popup windows or ask for notifications —
 // hoster players abuse both for ads.
+const guardedSessions = new WeakSet<Electron.Session>();
+
 function attachEmbedGuards(wc: Electron.WebContents) {
-  wc.session.setPermissionRequestHandler((_wc2, permission, callback) => {
-    // Embeds only ever need fullscreen/pointer-lock for playback; deny the
-    // rest (notifications, geolocation, media, midi, …) — they are ad vectors.
-    callback(permission === "fullscreen" || permission === "pointerLock");
-  });
+  const session = wc.session;
+  if (!guardedSessions.has(session)) {
+    guardedSessions.add(session);
+    session.setPermissionRequestHandler((_wc2, permission, callback) => {
+      // Embeds only ever need fullscreen/pointer-lock for playback; deny the
+      // rest (notifications, geolocation, media, midi, …) — they are ad vectors.
+      callback(permission === "fullscreen" || permission === "pointerLock");
+    });
+    session.setPermissionCheckHandler(
+      (_wc2, permission) => permission === "fullscreen" || permission === "pointerLock",
+    );
+    // Drive-by downloads are a classic streaming-site malware vector; the app
+    // has no downloads feature, so cancel every download attempt.
+    session.on("will-download", (event, item) => {
+      if (process.env.SB_LOG) console.log("[download blocked]", item.getURL());
+      event.preventDefault();
+    });
+  }
   // Framebusting guard: iframes must never navigate our top-level window.
   wc.on("will-navigate", (e, url) => {
     const ours = /^(file:|devtools:)/i.test(url) || (process.env.VITE_DEV_SERVER_URL && url.startsWith(process.env.VITE_DEV_SERVER_URL));
