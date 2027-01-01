@@ -37,7 +37,10 @@ export default function SettingsPage() {
             ))}
           </select>
         </Row>
-        <Row label="Subtitle language" hint="Preferred sub/audio language hint sent to hosters (ISO 639-1).">
+        <Row
+          label="Subtitle language"
+          hint="2-letter code sent to hosters — VidSrc, Vidfast and Vidrift then auto-match subtitles from their subtitle databases (OpenSubtitles-style). Other sources pick subs inside their own player."
+        >
           <input
             value={settings.subtitleLang}
             onChange={(e) => update({ subtitleLang: e.target.value.slice(0, 2).toLowerCase() })}

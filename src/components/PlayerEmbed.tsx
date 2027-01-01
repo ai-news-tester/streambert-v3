@@ -96,7 +96,14 @@ export default function PlayerEmbed({ target, onClose, onNext }: Props) {
             {loadError ? (
               <span className="text-red-400">Failed to load — pick another source from the dropdown →</span>
             ) : (
-              "Playing via this source — if it fails, switch in the dropdown →"
+              <>
+                Playing via this source — if it fails, switch in the dropdown →
+                {getSource(sourceId).langParam && settings.subtitleLang ? (
+                  <span className="ml-2"> · Subs: {settings.subtitleLang} (auto-matched)</span>
+                ) : (
+                  <span className="ml-2"> · no subtitle hint for this source</span>
+                )}
+              </>
             )}
           </p>
         </div>
