@@ -1,0 +1,2 @@
+// Baked default token — override per TV in Settings (stored in localStorage).
+window.__TMDB_TOKEN__ = "eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiI0MmI2MWIxNzJmMzBmMzdmOWQ4MjM2MjE4ODMyMTE5NCIsIm5iZiI6MTc5ODgyMjUxMy45NDIwMDAyLCJzdWIiOiI2YjM3ZGE3MTA5ODFhZWVhYzc1MTIwMzEiLCJzY29wZXMiOlsiYXBpX3JlYWQiXSwidmVyc2lvbiI6MX0.RY8jztuyDqaEEF3F7F9Gcjt4J503sKGf511kx-0VSQQ";
